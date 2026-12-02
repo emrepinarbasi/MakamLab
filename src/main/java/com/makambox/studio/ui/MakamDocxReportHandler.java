@@ -47,7 +47,7 @@ import java.util.Set;
 
 /** Connects the guided Makam workspace to the editable academic DOCX report. */
 public final class MakamDocxReportHandler implements MakamWordReportHandler {
-    private static final String APP_VERSION = "MakamLab 1.1.3";
+    private static final String APP_VERSION = "MakamLab 1.1.7";
     private static final String ENGINE_VERSION = "YIN / 53-Hc 1.0";
     private final SinglePitchStudyService service = new SinglePitchStudyService();
     private final PitchIntervalStudyService intervalService = new PitchIntervalStudyService();
@@ -64,14 +64,16 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
             case BETWEEN_PITCHES -> context.lowerBoundary() + "-"
                     + context.upperBoundary();
             case USSAK_SEGAH_DIRECTIONAL -> "Segâh";
-            case HICAZ_AUGMENTED_INTERVAL -> "Hicaz-2-3";
+            case HICAZ_AUGMENTED_INTERVAL -> "Artik-Aralik";
             case GLISSANDO_ANALYSIS -> context.glissandoStudy() == null
                     ? "F0-F0" : context.glissandoStudy().request().lowerPitchName()
                     + "-" + context.glissandoStudy().request().upperPitchName();
             case SINGLE_PITCH -> context.target() == null ? "F0" : context.target().toString();
         };
+        String makamSuffix = context.analysisMode() == MakamAnalysisMode.HICAZ_AUGMENTED_INTERVAL
+                ? "" : safeStem(context.makam().toString()) + "-";
         String suggested = safeStem(context.audio().name()) + "-"
-                + safeStem(context.makam().toString()) + "-"
+                + makamSuffix
                 + safeStem(selectionName) + "-MakamLab.docx";
         Path path = NativeFileDialogs.save(owner, t("report.saveDialog",
                 "Save detailed Makam Word report", "Ayrıntılı Makam Word raporunu kaydet"), suggested);
@@ -150,11 +152,23 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
     }
 
     private void exportSpecialized(MakamStudyContext context, Path path) throws Exception {
+        SpecializedAnalysisMetadata.TonicEvidence evidence = null;
+        if (context.analysisMode() == MakamAnalysisMode.HICAZ_AUGMENTED_INTERVAL) {
+            double start = context.tonicStartSeconds(), end = context.tonicEndSeconds();
+            var selection = Double.isFinite(start) && Double.isFinite(end)
+                    ? TonicSelectionEstimator.estimate(context.frames(), time -> time >= start && time <= end)
+                    : null;
+            var finalCandidate = com.makambox.studio.analysis.TonicEstimator.finalStableCandidate(context.frames());
+            evidence = new SpecializedAnalysisMetadata.TonicEvidence(start, end, context.tonicConfidence(),
+                    selection == null ? 0 : selection.count(),
+                    selection == null ? Double.NaN : selection.inlierMadCent(),
+                    finalCandidate == null ? Double.NaN : finalCandidate.hertz());
+        }
         SpecializedAnalysisMetadata metadata = new SpecializedAnalysisMetadata(
                 context.audio().name(), context.sourcePath(), context.audio().durationSeconds(),
                 context.audio().sampleRate(), context.audio().channelDescription(),
                 context.makam().toString(), TheoryCatalog.loadDefault().tonicFor(context.makam()).toString(),
-                context.tonicHertz(), context.tonicMethod(), APP_VERSION);
+                context.tonicHertz(), context.tonicMethod(), APP_VERSION, evidence);
         if (context.analysisMode() == MakamAnalysisMode.HICAZ_AUGMENTED_INTERVAL) {
             if (context.hicazStudy() == null) {
                 throw new IllegalArgumentException(t("report.error.hicazNotComplete",

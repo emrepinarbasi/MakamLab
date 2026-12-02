@@ -2,6 +2,7 @@ package com.makambox.studio.study.hicaz;
 
 import com.makambox.studio.dsp.PitchTracker;
 import com.makambox.studio.model.AnalysisConfig;
+import com.makambox.studio.model.AudioData;
 import com.makambox.studio.model.EventType;
 import com.makambox.studio.model.MelodicDirection;
 import com.makambox.studio.model.PitchEvent;
@@ -26,7 +27,45 @@ public final class HicazAugmentedIntervalAnalyzerRegressionTest {
         verifyLowConfidenceCandidatesRemainAuditable();
         verifySummaryStatisticsAndUniqueEvents();
         verifyTonicTranspositionInvariance();
+        verifyTransitionEndpointSelection();
+        verifyRegisterEvidence();
         System.out.println("HICAZ_AUGMENTED_INTERVAL_ANALYZER_REGRESSION_OK");
+    }
+
+    private static void verifyTransitionEndpointSelection() {
+        Scenario repeated = new Scenario(439.0164);
+        repeated.add(3, 0, .95, .04, .12)
+                .add(2, 0, .88).add(2, -40, .99).add(1, 0, .95);
+        var study = ANALYZER.analyze(repeated.events, repeated.tonicHertz);
+        var direct = study.directIntervals().getFirst();
+        check(study.transitions().size() == 2, "Both adjacent transitions must remain visible");
+        check(direct.secondDegree().sourceEventIndex() == 2,
+                "An arrival must use the first of the repeated degree parts");
+        close(direct.observedIntervalHc(), 12, 1.0e-7, "Repeated arrival interval");
+        check(!direct.included(), "A 40 ms endpoint must remain in audit");
+        check(study.transitions().getFirst().toPartCount() == 2, "Report must expose repeated parts");
+
+        Scenario gap = new Scenario(439.0164);
+        gap.add(3, 0, .95, .12, .12).add(2, 0, .95);
+        check(!ANALYZER.analyze(gap.events, gap.tonicHertz).directIntervals().getFirst().included(),
+                "A 120 ms gap must remain in audit");
+    }
+
+    private static void verifyRegisterEvidence() {
+        Scenario scenario = new Scenario(440);
+        scenario.add(1, 0, .95);
+        int rate = 44_100;
+        for (double factor : new double[]{.5, 1, 2}) {
+            float[] samples = new float[rate / 4];
+            for (int index = 0; index < samples.length; index++) {
+                samples[index] = (float) Math.sin(2 * Math.PI * 440 * factor * index / rate);
+            }
+            var audio = new AudioData("synthetic", null, rate, samples);
+            HicazDegreeEvent event = ANALYZER.analyze(scenario.events, 440, audio).events().getFirst();
+            check(event.registerEvidence().suspected() == (factor != 1),
+                    "Unexpected octave evidence for " + factor);
+            close(event.observedHertz(), 440, 1.0e-7, "Register review must preserve raw F0");
+        }
     }
 
     private static void verifyCanonicalReferences() {
@@ -251,12 +290,17 @@ public final class HicazAugmentedIntervalAnalyzerRegressionTest {
         }
 
         private Scenario add(int degreeNumber, double deviationCent, double confidence) {
+            return add(degreeNumber, deviationCent, confidence, .12, .02);
+        }
+
+        private Scenario add(int degreeNumber, double deviationCent, double confidence,
+                             double duration, double gap) {
             HicazTetrachordDegree degree = HicazTetrachordDegree.fromNumber(degreeNumber);
             double relative = degree.theoreticalCent() + deviationCent;
             double observed = tonicCent + relative;
             double start = cursor;
-            double end = start + .12;
-            cursor = end + .02;
+            double end = start + duration;
+            cursor = end + gap;
             PitchOccurrence occurrence = new PitchOccurrence(events.size() + 1,
                     start, end, observed, tonicCent + degree.theoreticalCent(), 2.0,
                     deviationCent, deviationCent, deviationCent, 4.0,

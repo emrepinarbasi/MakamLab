@@ -2,6 +2,7 @@ package com.makambox.studio.study.hicaz;
 
 import com.makambox.studio.dsp.PitchTracker;
 import com.makambox.studio.model.AnalysisConfig;
+import com.makambox.studio.model.AudioData;
 import com.makambox.studio.model.PitchEvent;
 import com.makambox.studio.model.PitchOccurrence;
 
@@ -26,6 +27,9 @@ public final class HicazAugmentedIntervalAnalyzer {
     public static final double MINIMUM_CANDIDATE_CONFIDENCE = .35;
     public static final double PRIMARY_STATISTICS_CONFIDENCE = .65;
     public static final double MINIMUM_EVENT_SECONDS = .040;
+    private static final double PRIMARY_TRANSITION_SECONDS = .060;
+    private static final double PRIMARY_TRANSITION_GAP_SECONDS = .100;
+    private static final double PRIMARY_EVENT_SPREAD_CENT = 2 * AnalysisConfig.COMMA_CENT;
     public static final double MAXIMUM_DEGREE_DISTANCE_HC = 2.75;
     public static final double MAXIMUM_INTER_EVENT_GAP_SECONDS = 1.50;
     public static final double REPEATED_DEGREE_COLLAPSE_GAP_SECONDS = .25;
@@ -49,6 +53,11 @@ public final class HicazAugmentedIntervalAnalyzer {
 
     public HicazAugmentedIntervalStudyResult analyze(List<PitchEvent> sourceEvents,
                                                       double tonicHertz) {
+        return analyze(sourceEvents, tonicHertz, null);
+    }
+
+    public HicazAugmentedIntervalStudyResult analyze(List<PitchEvent> sourceEvents,
+                                                      double tonicHertz, AudioData audio) {
         Objects.requireNonNull(sourceEvents, "sourceEvents");
         if (!Double.isFinite(tonicHertz) || tonicHertz <= 0.0) {
             throw new IllegalArgumentException("tonicHertz must be finite and positive");
@@ -59,13 +68,16 @@ public final class HicazAugmentedIntervalAnalyzer {
                 .toList();
         List<HicazDegreeEvent> candidates = new ArrayList<>();
         for (PitchEvent source : ordered) {
-            HicazDegreeEvent candidate = candidate(candidates.size() + 1, source, tonicCent);
+            HicazDegreeEvent candidate = candidate(candidates.size() + 1, source, tonicCent, audio);
             if (candidate != null) candidates.add(candidate);
         }
 
-        List<HicazDegreeEvent> phraseNodes = collapseImmediateRepetitions(candidates);
+        Map<Integer, RepeatedDegree> repeatedDegrees = new LinkedHashMap<>();
+        List<HicazDegreeEvent> phraseNodes = collapseImmediateRepetitions(candidates, repeatedDegrees);
         List<HicazPhrase> phrases = maximalPhrases(phraseNodes);
-        List<HicazAugmentedIntervalMeasurement> direct = directIntervals(phrases);
+        List<HicazAugmentedIntervalStudyResult.Transition> transitions =
+                transitions(phrases, repeatedDegrees);
+        List<HicazAugmentedIntervalMeasurement> direct = directIntervals(transitions);
 
         EnumMap<HicazPhraseDirection, Map<HicazTetrachordDegree, HicazDegreeStatistics>>
                 directionalDegreeStatistics = new EnumMap<>(HicazPhraseDirection.class);
@@ -96,11 +108,11 @@ public final class HicazAugmentedIntervalAnalyzer {
                     .filter(value -> value.direction() == direction).toList()));
         }
         return new HicazAugmentedIntervalStudyResult(tonicHertz, candidates, phrases, direct,
-                directionalDegreeStatistics, overall, intervalStatistics);
+                directionalDegreeStatistics, overall, intervalStatistics, transitions);
     }
 
     private static HicazDegreeEvent candidate(int index, PitchEvent source,
-                                               double tonicAbsoluteCent) {
+                                               double tonicAbsoluteCent, AudioData audio) {
         PitchOccurrence occurrence = source.occurrence();
         double confidence = occurrence.confidence();
         if (confidence + 1.0e-9 < MINIMUM_CANDIDATE_CONFIDENCE
@@ -119,18 +131,62 @@ public final class HicazAugmentedIntervalAnalyzer {
                 * AnalysisConfig.COMMA_CENT + 1.0e-9) return null;
         double duration = Math.max(0.0, occurrence.durationSeconds());
         boolean included = confidence + 1.0e-9 >= PRIMARY_STATISTICS_CONFIDENCE
-                && duration + 1.0e-9 >= MINIMUM_EVENT_SECONDS;
+                && duration + 1.0e-9 >= MINIMUM_EVENT_SECONDS
+                && occurrence.stabilityCent() <= PRIMARY_EVENT_SPREAD_CENT;
         String reason = included ? "" : confidence < PRIMARY_STATISTICS_CONFIDENCE
                 ? "F0 güveni %35–65 aralığında; denetim adayı"
-                : "Temas süresi ana istatistik için çok kısa";
+                : duration + 1.0e-9 < MINIMUM_EVENT_SECONDS
+                ? "Temas süresi ana istatistik için çok kısa"
+                : "Perde dağılımı ana istatistik için çok geniş";
         return new HicazDegreeEvent(index, occurrence.index(), nearest,
                 occurrence.startSeconds(), occurrence.endSeconds(), duration,
                 PitchTracker.centToHertz(occurrence.observedCent()), observedRelative,
-                observedRelative - nearest.theoreticalCent(), confidence, included, reason);
+                observedRelative - nearest.theoreticalCent(), confidence, included, reason,
+                occurrence.stabilityCent(), registerEvidence(audio, occurrence,
+                        PitchTracker.centToHertz(occurrence.observedCent())));
+    }
+
+    private static HicazDegreeEvent.RegisterEvidence registerEvidence(
+            AudioData audio, PitchOccurrence occurrence, double hertz) {
+        if (audio == null) return null;
+        double middle = (occurrence.startSeconds() + occurrence.endSeconds()) / 2;
+        double radius = Math.min(.030, occurrence.durationSeconds() / 2);
+        int start = Math.max(0, (int) Math.round((middle - radius) * audio.sampleRate()));
+        int end = Math.min(audio.samples().length, (int) Math.round((middle + radius) * audio.sampleRate()));
+        return new HicazDegreeEvent.RegisterEvidence(
+                periodSupport(audio, start, end, hertz / 2),
+                periodSupport(audio, start, end, hertz),
+                periodSupport(audio, start, end, hertz * 2));
+    }
+
+    private static double periodSupport(AudioData audio, int start, int end, double hertz) {
+        double period = audio.sampleRate() / hertz;
+        int minLag = Math.max(1, (int) Math.round(period * .97));
+        int maxLag = Math.min((end - start) / 3, (int) Math.round(period * 1.03));
+        double best = Double.NaN;
+        float[] samples = audio.samples();
+        for (int lag = minLag; lag <= maxLag; lag++) {
+            double a = 0, b = 0, aa = 0, bb = 0, ab = 0;
+            int count = end - start - lag;
+            for (int index = start; index < end - lag; index++) {
+                double x = samples[index], y = samples[index + lag];
+                a += x;
+                b += y;
+                aa += x * x;
+                bb += y * y;
+                ab += x * y;
+            }
+            double norm = Math.sqrt(Math.max(0, (aa - a * a / count) * (bb - b * b / count)));
+            if (norm > 1.0e-12) {
+                double support = (ab - a * b / count) / norm;
+                best = Double.isFinite(best) ? Math.max(best, support) : support;
+            }
+        }
+        return best;
     }
 
     private static List<HicazDegreeEvent> collapseImmediateRepetitions(
-            List<HicazDegreeEvent> candidates) {
+            List<HicazDegreeEvent> candidates, Map<Integer, RepeatedDegree> repeatedDegrees) {
         if (candidates.isEmpty()) return List.of();
         List<HicazDegreeEvent> result = new ArrayList<>();
         int position = 0;
@@ -145,6 +201,8 @@ public final class HicazAugmentedIntervalAnalyzer {
                 if (betterRepresentative(next, best)) best = next;
                 cursor++;
             }
+            repeatedDegrees.put(best.index(),
+                    new RepeatedDegree(candidates.get(position), candidates.get(cursor - 1), cursor - position));
             result.add(best);
             position = cursor;
         }
@@ -210,30 +268,50 @@ public final class HicazAugmentedIntervalAnalyzer {
                 ? ASCENDING_COMBINATIONS : DESCENDING_COMBINATIONS).contains(numbers);
     }
 
-    private static List<HicazAugmentedIntervalMeasurement> directIntervals(
-            List<HicazPhrase> phrases) {
-        List<HicazAugmentedIntervalMeasurement> result = new ArrayList<>();
+    private record RepeatedDegree(HicazDegreeEvent first, HicazDegreeEvent last, int count) { }
+
+    private static List<HicazAugmentedIntervalStudyResult.Transition> transitions(
+            List<HicazPhrase> phrases, Map<Integer, RepeatedDegree> repeatedDegrees) {
+        List<HicazAugmentedIntervalStudyResult.Transition> result = new ArrayList<>();
         for (HicazPhrase phrase : phrases) {
             for (int position = 1; position < phrase.events().size(); position++) {
-                HicazDegreeEvent before = phrase.events().get(position - 1);
-                HicazDegreeEvent after = phrase.events().get(position);
-                boolean ascending = before.degree() == HicazTetrachordDegree.DEGREE_2
-                        && after.degree() == HicazTetrachordDegree.DEGREE_3;
-                boolean descending = before.degree() == HicazTetrachordDegree.DEGREE_3
-                        && after.degree() == HicazTetrachordDegree.DEGREE_2;
-                if (!ascending && !descending) continue;
-                HicazDegreeEvent second = ascending ? before : after;
-                HicazDegreeEvent third = ascending ? after : before;
-                double observed = third.observedRelativeCent() - second.observedRelativeCent();
-                boolean included = phrase.included() && second.included() && third.included();
-                String reason = included ? "" : phrase.auditReason().isBlank()
-                        ? "Düşük güvenli doğrudan artık aralık; denetim adayı"
-                        : phrase.auditReason();
-                result.add(new HicazAugmentedIntervalMeasurement(result.size() + 1,
-                        phrase.index(), phrase.direction(), second, third, observed,
-                        observed - HicazAugmentedIntervalMeasurement.THEORETICAL_INTERVAL_CENT,
-                        Math.min(second.confidence(), third.confidence()), included, reason));
+                RepeatedDegree from = repeatedDegrees.get(phrase.events().get(position - 1).index());
+                RepeatedDegree to = repeatedDegrees.get(phrase.events().get(position).index());
+                HicazDegreeEvent before = from.last(), after = to.first();
+                if (Math.abs(before.degree().number() - after.degree().number()) != 1) continue;
+                double gap = after.startSeconds() - before.endSeconds();
+                String reason = "";
+                if (!phrase.included()) reason = phrase.auditReason();
+                else if (!before.included()) reason = before.auditReason();
+                else if (!after.included()) reason = after.auditReason();
+                else if (Math.min(before.durationSeconds(), after.durationSeconds())
+                        + 1.0e-9 < PRIMARY_TRANSITION_SECONDS) {
+                    reason = "Geçiş ucu 60 ms altında";
+                } else if (gap > PRIMARY_TRANSITION_GAP_SECONDS + 1.0e-9 || gap < -1.0e-9) {
+                    reason = "Geçiş uçları bitişik ölçüm için zaman ölçütünü karşılamıyor";
+                }
+                result.add(new HicazAugmentedIntervalStudyResult.Transition(phrase.index(),
+                        phrase.direction(), phrase.events().size() == 4, before, after,
+                        from.count(), to.count(), reason));
             }
+        }
+        return List.copyOf(result);
+    }
+
+    private static List<HicazAugmentedIntervalMeasurement> directIntervals(
+            List<HicazAugmentedIntervalStudyResult.Transition> transitions) {
+        List<HicazAugmentedIntervalMeasurement> result = new ArrayList<>();
+        for (var transition : transitions) {
+            if (transition.lowerDegree() != 2) continue;
+            boolean ascending = transition.direction() == HicazPhraseDirection.ASCENDING;
+            HicazDegreeEvent second = ascending ? transition.before() : transition.after();
+            HicazDegreeEvent third = ascending ? transition.after() : transition.before();
+            double observed = transition.observedHc() * AnalysisConfig.COMMA_CENT;
+            result.add(new HicazAugmentedIntervalMeasurement(result.size() + 1,
+                    transition.phraseIndex(), transition.direction(), second, third, observed,
+                    observed - HicazAugmentedIntervalMeasurement.THEORETICAL_INTERVAL_CENT,
+                    Math.min(second.confidence(), third.confidence()), transition.included(),
+                    transition.auditReason()));
         }
         return List.copyOf(result);
     }

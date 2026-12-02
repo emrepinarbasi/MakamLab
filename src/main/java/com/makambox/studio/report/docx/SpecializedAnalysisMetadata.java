@@ -14,8 +14,20 @@ public record SpecializedAnalysisMetadata(
         String tonicNoteName,
         double tonicHertz,
         String tonicMethod,
-        String applicationVersion
+        String applicationVersion,
+        TonicEvidence tonicEvidence
 ) {
+    public SpecializedAnalysisMetadata(String sourceName, Path sourcePath, double durationSeconds,
+                                       float sampleRate, String channelDescription, String makamName,
+                                       String tonicNoteName, double tonicHertz, String tonicMethod,
+                                       String applicationVersion) {
+        this(sourceName, sourcePath, durationSeconds, sampleRate, channelDescription, makamName,
+                tonicNoteName, tonicHertz, tonicMethod, applicationVersion, null);
+    }
+
+    public record TonicEvidence(double startSeconds, double endSeconds, double confidence,
+                                int frameCount, double inlierMadCent, double finalCandidateHertz) { }
+
     public SpecializedAnalysisMetadata {
         sourceName = Objects.requireNonNullElse(sourceName, "—");
         channelDescription = Objects.requireNonNullElse(channelDescription, "—");

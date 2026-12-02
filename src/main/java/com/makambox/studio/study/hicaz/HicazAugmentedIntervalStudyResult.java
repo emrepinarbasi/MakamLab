@@ -1,5 +1,7 @@
 package com.makambox.studio.study.hicaz;
 
+import com.makambox.studio.model.AnalysisConfig;
+
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -13,12 +15,14 @@ public record HicazAugmentedIntervalStudyResult(
         Map<HicazPhraseDirection, Map<HicazTetrachordDegree, HicazDegreeStatistics>>
                 degreeStatisticsByDirection,
         Map<HicazTetrachordDegree, HicazDegreeStatistics> overallDegreeStatistics,
-        Map<HicazPhraseDirection, HicazIntervalStatistics> intervalStatisticsByDirection
+        Map<HicazPhraseDirection, HicazIntervalStatistics> intervalStatisticsByDirection,
+        List<Transition> transitions
 ) {
     public HicazAugmentedIntervalStudyResult {
         if (!Double.isFinite(tonicHertz) || tonicHertz <= 0.0) {
             throw new IllegalArgumentException("tonicHertz must be finite and positive");
         }
+        transitions = List.copyOf(transitions);
         events = List.copyOf(events == null ? List.of() : events);
         phrases = List.copyOf(phrases == null ? List.of() : phrases);
         directIntervals = List.copyOf(directIntervals == null ? List.of() : directIntervals);
@@ -26,6 +30,43 @@ public record HicazAugmentedIntervalStudyResult(
                 degreeStatisticsByDirection);
         overallDegreeStatistics = freezeOverallDegreeStatistics(overallDegreeStatistics);
         intervalStatisticsByDirection = freezeIntervalStatistics(intervalStatisticsByDirection);
+    }
+
+    public HicazAugmentedIntervalStudyResult(
+            double tonicHertz, List<HicazDegreeEvent> events, List<HicazPhrase> phrases,
+            List<HicazAugmentedIntervalMeasurement> directIntervals,
+            Map<HicazPhraseDirection, Map<HicazTetrachordDegree, HicazDegreeStatistics>> directional,
+            Map<HicazTetrachordDegree, HicazDegreeStatistics> overall,
+            Map<HicazPhraseDirection, HicazIntervalStatistics> intervals) {
+        this(tonicHertz, events, phrases, directIntervals, directional, overall, intervals, List.of());
+    }
+
+    public record Transition(int phraseIndex, HicazPhraseDirection direction,
+                             boolean completeTetrachord, HicazDegreeEvent before,
+                             HicazDegreeEvent after, int fromPartCount, int toPartCount,
+                             String auditReason) {
+        public int lowerDegree() {
+            return Math.min(before.degree().number(), after.degree().number());
+        }
+
+        public double referenceHc() {
+            return Math.abs(after.theoreticalRelativeHc() - before.theoreticalRelativeHc());
+        }
+
+        public double observedHc() {
+            double cents = 1200.0 * Math.log(after.observedHertz() / before.observedHertz())
+                    / Math.log(2.0);
+            return (direction == HicazPhraseDirection.ASCENDING ? cents : -cents)
+                    / AnalysisConfig.COMMA_CENT;
+        }
+
+        public double gapSeconds() {
+            return after.startSeconds() - before.endSeconds();
+        }
+
+        public boolean included() {
+            return auditReason.isEmpty();
+        }
     }
 
     public List<HicazDegreeEvent> includedEvents() {

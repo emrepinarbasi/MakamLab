@@ -148,6 +148,9 @@ public final class ReportLocalization {
                     "Makam profillerini ayırmak için kanıt yetersiz: {0}.", requirement);
         }
         return switch (normalized) {
+            case "Geçiş ucu 60 ms altında" -> text("report.hicaz.shortEndpoint", "Transition endpoint is shorter than 60 ms", "Geçiş ucu 60 ms altında");
+            case "Geçiş uçları bitişik ölçüm için zaman ölçütünü karşılamıyor" -> text("report.hicaz.transitionGapAudit", "Transition endpoints fail the adjacency timing criterion", "Geçiş uçları bitişik ölçüm için zaman ölçütünü karşılamıyor");
+            case "Perde dağılımı ana istatistik için çok geniş" -> text("report.hicaz.pitchSpreadAudit", "Pitch spread is too wide for primary statistics", "Perde dağılımı ana istatistik için çok geniş");
             case "Kısa temas; ana ortalamaya alınmadı" -> text("report.reason.shortContact",
                     "Brief contact; excluded from the primary mean",
                     "Kısa temas; ana ortalamaya alınmadı");

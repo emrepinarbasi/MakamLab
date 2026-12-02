@@ -74,18 +74,20 @@ public final class SpecializedAnalysisDocxExporter {
         write(requestedPath, document -> {
             String title = t("result.hicaz.title", "Augmented Interval Analysis", "Artık Aralık Analizi");
             configure(document, title);
-            cover(document, title, metadata, t("report.hicaz.purpose",
+            cover(document, title, metadata, true, t("report.hicaz.purpose",
                     "Directional analysis of the augmented interval between degrees 2 and 3 of the Hicaz tetrachord and the intonation deviations of degrees 2, 3 and 4",
                     "Hicaz dörtlüsünün 2. ve 3. dereceleri arasındaki artık aralık ile 2., 3. ve 4. derece icra sapmalarının yönlere göre incelenmesi"));
             terminology(document);
             hicazTheory(document, metadata);
             hicazSummary(document, result);
+            hicazSequenceTables(document, result);
+            hicazComparisons(document, result);
             hicazDirectionSection(document, result, HicazPhraseDirection.ASCENDING);
             hicazDirectionSection(document, result, HicazPhraseDirection.DESCENDING);
             hicazPhrases(document, result);
             hicazEvents(document, result);
             methodAndLimits(document, List.of(
-                    t("report.hicaz.method.reference", "The Hicaz tetrachord is represented in the 53-Hc system by the tonic, +5 Hc, +17 Hc and +22 Hc centres.", "Hicaz dörtlüsü 53-Hc sisteminde karar, +5 Hc, +17 Hc ve +22 Hc merkezleriyle temsil edilmiştir."),
+                    t("report.hicaz.method.reference", "The AEU Hicaz comparison profile uses 0, 5, 17 and 22 Hc relative to the confirmed reference frequency.", "AEU Hicaz karşılaştırma profili, onaylanan referans frekansına göre 0, 5, 17 ve 22 Hc konumlarını kullanır."),
                     t("report.hicaz.method.paths", "Ascending and descending phrases were built only from degree paths that are ordered in time and move in one direction. Short subpaths within a longer phrase were not counted separately.", "Çıkıcı ve inici cümleler yalnız zaman içinde sıralı ve tek yönde ilerleyen derece yollarından oluşturulmuştur. Bir uzun cümle içindeki kısa alt yollar ayrıca sayılmamıştır."),
                     t("report.hicaz.method.interval", "The augmented interval was measured only in an actual 2→3 or 3→2 transition. Leaps such as 1→3 do not substitute for an augmented-interval measurement.", "Artık aralık yalnız gerçek 2→3 veya 3→2 geçişinde ölçülmüştür. 1→3 gibi atlamalar artık aralık ölçümü yerine geçmez."),
                     t("report.method.auditConfidence", "Candidates in the 35–65 percent confidence range were retained in the audit table but excluded from the primary means and medians.", "Yüzde 35–65 güven aralığındaki adaylar silinmemiş, denetim tablosunda korunmuş; ana ortalama ve medyanlara katılmamıştır.")),
@@ -105,7 +107,7 @@ public final class SpecializedAnalysisDocxExporter {
         write(requestedPath, document -> {
             String title = pair + " " + t("result.glissando.title", "Glissando/Portamento Analysis", "Glisendo/Portamento Analizi");
             configure(document, title);
-            cover(document, title, metadata, t("report.glissando.purpose",
+            cover(document, title, metadata, false, t("report.glissando.purpose",
                     "Start, end, span, duration, speed and reversal characteristics of ascending and descending slides between the two selected pitches",
                     "Seçilen iki perde arasındaki çıkıcı ve inici kaymaların başlangıç, bitiş, genişlik, süre, hız ve geri dönüş özellikleri"));
             terminology(document);
@@ -168,7 +170,7 @@ public final class SpecializedAnalysisDocxExporter {
     }
 
     private static void cover(XWPFDocument document, String title,
-                              SpecializedAnalysisMetadata metadata, String purpose) {
+                              SpecializedAnalysisMetadata metadata, boolean augmentedInterval, String purpose) {
         XWPFParagraph heading = document.createParagraph();
         heading.setAlignment(ParagraphAlignment.CENTER);
         text(heading, "MakamLab", 14, true, CRIMSON);
@@ -180,21 +182,53 @@ public final class SpecializedAnalysisDocxExporter {
         text(purposeParagraph, purpose, 11, false, MUTED);
         document.createParagraph();
         String unspecified = t("common.unspecified", "Not specified", "Belirtilmedi");
-        table(document, new String[]{t("report.sourceMethod", "Source and method", "Kaynak ve yöntem"),
-                t("report.value", "Value", "Değer")}, List.of(
+        List<String[]> sourceRows = new ArrayList<>(List.of(
                 row(t("report.recording", "Recording", "Kayıt"), metadata.sourceName()),
                 row(t("report.sourcePath", "Source path", "Kaynak yolu"), metadata.sourcePath() == null ? unspecified : metadata.sourcePath().toString()),
                 row(t("report.duration", "Duration", "Süre"), time(metadata.durationSeconds())),
                 row(t("report.sampleRate", "Sample rate", "Örnekleme"), metadata.sampleRate() <= 0 ? unspecified
                         : number(metadata.sampleRate(), 0) + " Hz"),
                 row(t("report.channel", "Analysis channel", "Analiz kanalı"),
-                        ReportLocalization.displayLabel(metadata.channelDescription())),
-                row(t("report.makam", "Makam", "Makam"), metadata.makamName()),
-                row(t("report.tonic", "Tonic", "Karar"), metadata.tonicNoteName() + " — " + number(metadata.tonicHertz(), 4) + " Hz"),
-                row(t("report.tonicMethod", "Tonic selection method", "Karar seçim yöntemi"),
-                        ReportLocalization.displayLabel(metadata.tonicMethod())),
-                row(t("report.application", "Application", "Uygulama"), metadata.applicationVersion()),
-                row(t("report.date", "Report date", "Rapor tarihi"), ReportLocalization.dateTime(ZonedDateTime.now()))));
+                        ReportLocalization.displayLabel(metadata.channelDescription()))));
+        var evidence = metadata.tonicEvidence();
+        String referenceHertz = number(metadata.tonicHertz(), 4) + " Hz";
+        if (augmentedInterval) {
+            sourceRows.add(row(t("report.hicaz.approvedFrequency", "Confirmed reference frequency", "Onaylanan referans frekansı"), referenceHertz));
+            sourceRows.add(row(t("report.hicaz.finalCandidate", "Final stable pitch candidate",
+                    "Son kararlı ses adayı"), evidence != null && finite(evidence.finalCandidateHertz())
+                    ? number(evidence.finalCandidateHertz(), 4) + " Hz" : "—"));
+            sourceRows.add(row(t("report.hicaz.profile", "Comparison profile", "Karşılaştırma profili"),
+                    t("report.hicaz.aeu", "AEU Hicaz (53 Hc)", "AEU Hicaz (53 Hc)")));
+        } else {
+            sourceRows.add(row(t("report.makam", "Makam", "Makam"), metadata.makamName()));
+            sourceRows.add(row(t("report.tonic", "Tonic", "Karar"), metadata.tonicNoteName() + " — " + referenceHertz));
+        }
+        sourceRows.add(row(t("report.tonicMethod", "Tonic selection method", "Karar seçim yöntemi"),
+                ReportLocalization.displayLabel(metadata.tonicMethod())));
+        sourceRows.add(row(t("report.application", "Application", "Uygulama"), metadata.applicationVersion()));
+        sourceRows.add(row(t("report.date", "Report date", "Rapor tarihi"), ReportLocalization.dateTime(ZonedDateTime.now())));
+        table(document, new String[]{t("report.sourceMethod", "Source and method", "Kaynak ve yöntem"),
+                t("report.value", "Value", "Değer")}, sourceRows);
+        if (augmentedInterval) {
+            paragraph(document, t("report.hicaz.sourceNotes",
+                    "The confirmed frequency anchors the measurements. The final stable pitch candidate is a separate estimate from the audio. The selected comparison profile supplies the reference widths.",
+                    "Ölçümler onaylanan frekansa göre yapılır. Son kararlı ses adayı kayıttan ayrı olarak hesaplanır. Kuramsal aralık genişlikleri karşılaştırma profilinden alınır."));
+        }
+        if (augmentedInterval && evidence != null) {
+            table(document, new String[]{t("report.hicaz.tonicEvidence", "Tonic evidence", "Karar kanıtı"),
+                    t("report.value", "Value", "Değer")}, List.of(
+                    row(t("report.hicaz.tonicSelection", "Confirmed selection window", "Onaylanan karar bölgesi"),
+                            finite(evidence.startSeconds()) && finite(evidence.endSeconds())
+                                    ? timeRange(evidence.startSeconds(), evidence.endSeconds()) : "—"),
+                    row(t("report.hicaz.tonicFrames", "Frames used", "Kullanılan kare sayısı"),
+                            evidence.frameCount() > 0 ? Integer.toString(evidence.frameCount()) : "—"),
+                    row(t("report.hicaz.tonicMad", "Selection MAD (cent)", "Seçim MAD değeri (cent)"),
+                            finite(evidence.inlierMadCent()) ? number(evidence.inlierMadCent(), 2) : "—"),
+                    row(t("report.confidence", "Confidence", "Güven"), percent(evidence.confidence()))));
+            paragraph(document, t("report.hicaz.tonicTableNotes",
+                    "The time window identifies the confirmed selection. Frame count and MAD describe its sample size and pitch dispersion.",
+                    "Zaman aralığı onaylanan seçimi gösterir. Kare sayısı ve MAD, seçimin örnek sayısını ve perde dağılımını açıklar."));
+        }
         pageBreak(document);
     }
 
@@ -207,7 +241,7 @@ public final class SpecializedAnalysisDocxExporter {
     }
 
     private static void hicazTheory(XWPFDocument document, SpecializedAnalysisMetadata metadata) {
-        heading(document, t("report.hicaz.theory", "Theoretical Hicaz tetrachord", "Kuramsal Hicaz dörtlüsü"), 1);
+        heading(document, t("report.hicaz.theory", "Theoretical reference values", "Kuramsal referans değerleri"), 1);
         paragraph(document, t("report.hicaz.referenceExplanation",
                 "The tonic is degree 1. The reference sequence is 0–5–17–22 Hc. The augmented interval between degrees 2 and 3 is therefore 12 Hc, or {0} C.",
                 "Karar sesi 1. derece kabul edilmiştir. Referans dizilim 0–5–17–22 Hc olarak tanımlanmıştır. Buna göre 2. ve 3. dereceler arasındaki artık aralık 12 Hc, yani {0} C olarak hesaplanır.",
@@ -223,6 +257,9 @@ public final class SpecializedAnalysisDocxExporter {
                 t("report.relativeCent", "Relative to tonic (C)", "Karara göre C"),
                 t("report.relativeHc", "Relative to tonic (Hc)", "Karara göre Hc"),
                 t("report.frequency", "Frequency", "Frekans")}, rows);
+        paragraph(document, t("report.hicaz.referenceTableNotes",
+                "The four reference positions are 0, 5, 17 and 22 Hc. Their adjacent widths are 5, 12 and 5 Hc. The frequencies in the table are calculated from the confirmed reference frequency.",
+                "Dört referans konumu 0, 5, 17 ve 22 Hc’dir. Komşu aralıklar 5, 12 ve 5 Hc olur. Tablodaki frekanslar onaylanan referans frekansından hesaplanır."));
     }
 
     private static void hicazSummary(XWPFDocument document,
@@ -236,7 +273,13 @@ public final class SpecializedAnalysisDocxExporter {
             rows.add(degreeStatsRow(degreeLabel(degree), s));
         }
         table(document, degreeSummaryHeaders(), rows);
+        paragraph(document, t("report.hicaz.degreeTableNotes",
+                "n counts the pitch events shown for each degree. A positive mean indicates a higher pitch than that degree’s reference and a negative mean indicates a lower pitch. The last column counts events within one Hc of the reference.",
+                "n, her derece için ölçülen perde olayı sayısıdır. Pozitif ortalama o derecenin referansından daha tiz, negatif ortalama daha pest kullanımı gösterir. Son sütun referansa bir Hc uzaklık içinde kalan olayları sayar."));
         addPicture(document, hicazScatter(result, null), t("report.hicaz.overallChart", "Overall Hicaz degree deviations", "Genel Hicaz derece sapmaları"));
+        paragraph(document, t("report.hicaz.scatterNotes",
+                "Each point represents an observed pitch event. The zero line is the theoretical centre of each degree. The two thinner lines mark one Hc above and below it.",
+                "Her nokta bir perde olayını temsil eder. Sıfır çizgisi her derecenin kendi kuramsal merkezidir. İki ince çizgi bu merkezin bir Hc üstünü ve altını işaretler."));
     }
 
     private static void hicazDirectionSection(XWPFDocument document,
@@ -253,6 +296,9 @@ public final class SpecializedAnalysisDocxExporter {
             rows.add(degreeStatsRow(degreeLabel(degree), result.degreeStatistics(direction, degree)));
         }
         table(document, degreeSummaryHeaders(), rows);
+        paragraph(document, t("report.hicaz.degreeTableNotes",
+                "n counts the pitch events shown for each degree. A positive mean indicates a higher pitch than that degree’s reference and a negative mean indicates a lower pitch. The last column counts events within one Hc of the reference.",
+                "n, her derece için ölçülen perde olayı sayısıdır. Pozitif ortalama o derecenin referansından daha tiz, negatif ortalama daha pest kullanımı gösterir. Son sütun referansa bir Hc uzaklık içinde kalan olayları sayar."));
         HicazIntervalStatistics interval = result.intervalStatistics(direction);
         table(document, new String[]{t("report.hicaz.direct23", "Direct 2↔3 measurement", "Doğrudan 2↔3 ölçümü"), t("report.value", "Value", "Değer")}, List.of(
                 row(t("report.eventCount", "Event count", "Olay sayısı"), Integer.toString(interval.count())),
@@ -265,7 +311,12 @@ public final class SpecializedAnalysisDocxExporter {
                         + pair(interval.maximumObservedIntervalCent())),
                 row(t("report.withinOneHc", "Within ±1 Hc", "±1 Hc içinde"), interval.count() == 0 ? "—"
                         : interval.withinOneHcCount() + " " + t("report.events", "events", "olay") + " • " + percentValue(interval.withinOneHcPercent()))));
-        addPicture(document, hicazScatter(result, direction), directionLabel(direction) + " " + t("report.hicaz.degreeDeviations", "Hicaz degree deviations", "Hicaz derece sapmaları"));
+        paragraph(document, interval.count() == 0
+                ? t("report.hicaz.noDirectNotes", "There are no accepted direct transitions for this direction.",
+                        "Bu yönde ana istatistiğe giren doğrudan geçiş bulunmadı.")
+                : t("report.hicaz.directNotes", "The mean for {0} accepted direct transitions is {1}, compared with the 12 Hc AEU reference.",
+                        "Ana istatistiğe giren {0} doğrudan geçişin ortalaması {1}. AEU karşılaştırma değeri 12 Hc.",
+                        Integer.toString(interval.count()), pair(interval.meanObservedIntervalCent())));
     }
 
     private static String[] degreeStatsRow(String label, HicazDegreeStatistics s) {
@@ -274,6 +325,378 @@ public final class SpecializedAnalysisDocxExporter {
                 pair(s.minimumDeviationCent()) + " / " + pair(s.maximumDeviationCent()),
                 s.count() == 0 ? "—" : s.withinOneHcCount() + " • "
                         + percentValue(s.withinOneHcPercent()));
+    }
+
+    private record SequenceRow(String direction, String path, double reference, double general,
+                               double ordered, int count) {
+        String label() { return direction + " " + path; }
+    }
+
+    private static void hicazSequenceTables(XWPFDocument document,
+                                             HicazAugmentedIntervalStudyResult result) throws IOException {
+        List<SequenceRow> spans = new ArrayList<>();
+        List<SequenceRow> steps = new ArrayList<>();
+        for (var direction : HicazPhraseDirection.values()) {
+            boolean ascending = direction == HicazPhraseDirection.ASCENDING;
+            String name = directionLabel(direction);
+            var sequences = result.includedPhrases().stream()
+                    .filter(p -> p.direction() == direction && p.events().size() == 4).toList();
+            double generalSum = 0;
+            for (int i = 0; i < 3; i++) {
+                int index = i;
+                int from = ascending ? i + 1 : 4 - i;
+                int to = ascending ? from + 1 : from - 1;
+                int lower = Math.min(from, to);
+                double reference = HicazTetrachordDegree.fromNumber(lower + 1).theoreticalHc()
+                        - HicazTetrachordDegree.fromNumber(lower).theoreticalHc();
+                double general = result.transitions().stream()
+                        .filter(value -> value.included() && value.direction() == direction
+                                && value.lowerDegree() == lower)
+                        .mapToDouble(HicazAugmentedIntervalStudyResult.Transition::observedHc)
+                        .average().orElse(Double.NaN);
+                double ordered = sequences.stream()
+                        .mapToDouble(p -> intervalWidth(p.events().get(index), p.events().get(index + 1)))
+                        .average().orElse(Double.NaN);
+                steps.add(new SequenceRow(name, from + "→" + to, reference, general, ordered, sequences.size()));
+                generalSum += general;
+            }
+            double span = sequences.stream().mapToDouble(p ->
+                    intervalWidth(p.events().getFirst(), p.events().getLast())).average().orElse(Double.NaN);
+            double reference = HicazTetrachordDegree.DEGREE_4.theoreticalHc()
+                    - HicazTetrachordDegree.DEGREE_1.theoreticalHc();
+            spans.add(new SequenceRow(name, ascending ? "1→4" : "4→1",
+                    reference, generalSum, span, sequences.size()));
+        }
+
+        String spanTitle = t("report.hicaz.spanTitle", "Interval between degrees 1 and 4",
+                "1. ve 4. derece arasındaki toplam aralık");
+        String stepTitle = t("report.hicaz.stepTitle", "Six adjacent intervals", "Altı komşu aralık");
+        String spanLabel = t("report.hicaz.orderedSpans", "Mean in ordered four-degree sequences",
+                "Sıralı dörtlülerde ortalama");
+        String stepLabel = t("report.hicaz.orderedPairs", "Mean of ordered adjacent intervals",
+                "Sıralı ikili aralık ortalaması");
+        String spanGeneral = t("report.hicaz.generalSum", "Sum of general adjacent means",
+                "Genel komşu ortalamalarının toplamı");
+        String stepGeneral = t("report.hicaz.generalMean", "General transition mean",
+                "Genel geçiş ortalaması");
+
+        heading(document, spanTitle, 1);
+        paragraph(document, t("report.hicaz.spanGuide",
+                "The general sum combines three means from potentially different sets of transitions. The ordered measurement uses the two endpoints of each 1→2→3→4 or 4→3→2→1 sequence, then averages the widths by direction.",
+                "Genel toplam, farklı geçiş kümelerinden gelebilen üç ortalamayı toplar. Sıralı dörtlü ölçümü her 1→2→3→4 veya 4→3→2→1 dizisinin iki ucunu kullanır ve genişlikleri yönlere göre ortalar."));
+        sequenceTable(document, spans, spanGeneral, spanLabel);
+        paragraph(document, describeSequenceRows(spans));
+        addPicture(document, sequenceChart(spans, spanTitle, spanGeneral, spanLabel), spanTitle, true);
+        paragraph(document, describeSequenceChart(spans));
+
+        heading(document, stepTitle, 1);
+        paragraph(document, t("report.hicaz.stepGuide",
+                "The ordered adjacent intervals use the same four pitch events in each sequence. Adding the three unrounded means in either direction gives the corresponding ordered four-degree mean. The general mean uses all accepted transitions for the specified pair and direction. n is the number of ordered sequences.",
+                "Sıralı ikili aralıklar her dizide aynı dört perde olayından ölçülür. Her yöndeki üç aralığın yuvarlanmamış ortalamaları toplandığında sıralı dörtlü ortalaması elde edilir. Genel ortalama, ilgili ikilinin o yöndeki tüm geçerli geçişlerini kullanır. n, sıralı dörtlü sayısıdır."));
+        sequenceTable(document, steps, stepGeneral, stepLabel);
+        paragraph(document, describeSequenceRows(steps));
+        addPicture(document, sequenceChart(steps, stepTitle, stepGeneral, stepLabel), stepTitle, true);
+        paragraph(document, describeSequenceChart(steps));
+    }
+
+    private static String describeSequenceRows(List<SequenceRow> rows) {
+        List<String> statements = new ArrayList<>();
+        for (SequenceRow value : rows) {
+            if (!finite(value.ordered())) {
+                statements.add(t("report.hicaz.noOrderedData",
+                        "{0} has no accepted ordered four-degree sequence.",
+                        "{0} için geçerli sıralı dörtlü bulunmadı.", value.label()));
+                continue;
+            }
+            statements.add(t("report.hicaz.sequenceFinding",
+                    "{0} measures {1} Hc in {2} ordered sequences. The AEU reference is {3} Hc and the difference is {4} Hc.",
+                    "{0} için {2} sıralı dörtlüde ortalama {1} Hc ölçüldü. AEU referansı {3} Hc ve fark {4} Hc.",
+                    value.label(), number(value.ordered(), 2), Integer.toString(value.count()),
+                    number(value.reference(), 2), signed(value.ordered() - value.reference(), 2)));
+        }
+        return String.join(" ", statements);
+    }
+
+    private static String describeSequenceChart(List<SequenceRow> rows) {
+        var narrowest = rows.stream().filter(row -> finite(row.ordered()) && row.ordered() < row.reference())
+                .min(Comparator.comparingDouble(row -> row.ordered() - row.reference()));
+        var widest = rows.stream().filter(row -> finite(row.ordered()) && row.ordered() > row.reference())
+                .max(Comparator.comparingDouble(row -> row.ordered() - row.reference()));
+        String description = t("report.hicaz.chartReadout",
+                "The patterned light bars show the AEU reference. The medium bars show general values and the darker bars show ordered measurements. Bar length represents width in Hc.",
+                "Açık taralı çubuklar AEU referansını, orta tondakiler genel değerleri ve daha koyu olanlar sıralı ölçümleri gösterir. Çubuk uzunluğu Hc cinsinden aralık genişliğidir.");
+        if (narrowest.isPresent()) {
+            var row = narrowest.orElseThrow();
+            description += " " + t("report.hicaz.maxNarrowing", "The greatest narrowing is {0}, by {1} Hc.",
+                    "En büyük daralma {0} için {1} Hc.", row.label(), number(row.reference() - row.ordered(), 2));
+        }
+        if (widest.isPresent()) {
+            var row = widest.orElseThrow();
+            description += " " + t("report.hicaz.maxWidening", "The greatest widening is {0}, by {1} Hc.",
+                    "En büyük genişleme {0} için {1} Hc.", row.label(), number(row.ordered() - row.reference(), 2));
+        }
+        return description;
+    }
+
+    private static double intervalWidth(HicazDegreeEvent a, HicazDegreeEvent b) {
+        return 53 * Math.abs(Math.log(b.observedHertz() / a.observedHertz()) / Math.log(2));
+    }
+
+    private static void sequenceTable(XWPFDocument document, List<SequenceRow> rows,
+                                      String generalLabel, String orderedLabel) {
+        table(document, new String[]{
+                t("report.direction", "Direction", "Yön"),
+                t("report.degreePath", "Degree path", "Derece yolu"),
+                t("report.hicaz.referenceHc", "Reference (Hc)", "Referans (Hc)"),
+                generalLabel + " (Hc)", orderedLabel + " (Hc)",
+                t("report.hicaz.deltaHc", "Difference (Hc)", "Sapma (Hc)"), "n"},
+                rows.stream().map(value -> row(value.direction(), value.path(),
+                        number(value.reference(), 2), number(value.general(), 2), number(value.ordered(), 2),
+                        signed(value.ordered() - value.reference(), 2), Integer.toString(value.count()))).toList());
+    }
+
+    private static BufferedImage sequenceChart(List<SequenceRow> rows, String title, String generalLabel,
+                                               String orderedLabel) {
+        int width = 1300, left = 245, right = 1190, top = 145, lane = 91;
+        int bottom = top + lane * rows.size();
+        BufferedImage image = canvas(width, bottom + 76);
+        Graphics2D g = image.createGraphics();
+        prepare(g);
+        Color ink = new Color(29, 39, 53);
+        Color[] palette = {new Color(227, 238, 248), new Color(113, 155, 200), new Color(165, 22, 54)};
+        g.setColor(ink);
+        g.setFont(new Font("SansSerif", Font.BOLD, 31));
+        g.drawString(title, 70, 50);
+        g.setFont(new Font("SansSerif", Font.PLAIN, 23));
+        String[] legends = {t("report.hicaz.referenceHc", "Reference (Hc)", "Referans (Hc)"),
+                generalLabel, orderedLabel};
+        int legendX = 70;
+        for (int i = 0; i < legends.length; i++) {
+            sequenceBar(g, legendX, 81, 24, 13, palette[i], i == 0);
+            g.setColor(ink);
+            g.drawString(legends[i], legendX + 34, 96);
+            legendX += g.getFontMetrics().stringWidth(legends[i]) + 70;
+        }
+        double max = rows.stream().flatMapToDouble(row ->
+                java.util.stream.DoubleStream.of(row.reference(), row.general(), row.ordered()))
+                .filter(Double::isFinite).max().orElse(1);
+        int tickStep = rows.size() == 2 ? 5 : 2;
+        double scale = Math.ceil((max + .75) / tickStep) * tickStep;
+        for (int tick = 0; tick <= scale; tick += tickStep) {
+            int x = left + (int) Math.round(tick * (right - left) / scale);
+            g.setColor(new Color(218, 225, 233));
+            g.drawLine(x, top - 10, x, bottom);
+            g.setColor(ink);
+            g.drawString(Integer.toString(tick), x - 8, bottom + 27);
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            SequenceRow row = rows.get(i);
+            int y = top + lane * i;
+            g.setColor(ink);
+            g.drawString(row.label(), 70, y + 42);
+            double[] values = {row.reference(), row.general(), row.ordered()};
+            for (int j = 0; j < values.length; j++) {
+                double value = values[j];
+                int barY = y + 23 * j;
+                int barWidth = finite(value) ? (int) Math.round(value * (right - left) / scale) : 0;
+                if (finite(value) && barWidth > 0) sequenceBar(g, left, barY, barWidth, 15, palette[j], j == 0);
+                g.setColor(ink);
+                g.drawString(number(value, 2), left + barWidth + 9, barY + 16);
+            }
+        }
+        g.setColor(ink);
+        g.drawString("Hc", right + 35, bottom + 27);
+        g.dispose();
+        return image;
+    }
+
+    private static void sequenceBar(Graphics2D g, int x, int y, int width, int height,
+                                    Color fill, boolean patterned) {
+        g.setColor(fill);
+        g.fillRect(x, y, width, height);
+        if (patterned) {
+            Graphics2D hatch = (Graphics2D) g.create();
+            hatch.clipRect(x, y, width, height);
+            hatch.setColor(new Color(150, 163, 173));
+            for (int start = x - height; start < x + width; start += 10) {
+                hatch.drawLine(start, y + height, start + height, y);
+            }
+            hatch.dispose();
+        }
+        g.setColor(new Color(56, 66, 80));
+        g.drawRect(x, y, width, height);
+    }
+
+    private record Comparison(String label, double reference, double[] observed) {
+        int count() { return observed.length; }
+        double mean() { return java.util.Arrays.stream(observed).average().orElse(Double.NaN); }
+        double median() { return SpecializedAnalysisDocxExporter.median(observed); }
+        double mad() {
+            double center = median();
+            return SpecializedAnalysisDocxExporter.median(java.util.Arrays.stream(observed)
+                    .map(value -> Math.abs(value - center)).sorted().toArray());
+        }
+    }
+
+    private static double median(double[] sorted) {
+        if (sorted.length == 0) return Double.NaN;
+        return (sorted[sorted.length / 2] + sorted[(sorted.length - 1) / 2]) / 2;
+    }
+
+    private static void hicazComparisons(XWPFDocument document,
+                                         HicazAugmentedIntervalStudyResult result) throws IOException {
+        heading(document, t("report.hicaz.comparison", "Directional comparison with the AEU reference", "Yönlere göre AEU referans karşılaştırması"), 1);
+        paragraph(document, t("report.hicaz.comparisonMethod",
+                "Degree positions are measured from the fixed tonic. Intervals use the ratio of the two neighbouring events. Complete and partial paths have separate samples.",
+                "Derece konumları sabit karara göredir. Aralıklar iki komşu olayın frekans oranından hesaplanır. Tam ve kısmi yolların örnekleri ayrı gösterilir."));
+        for (var direction : HicazPhraseDirection.values()) {
+            for (boolean complete : new boolean[]{true, false}) {
+                String group = directionLabel(direction) + " — " + (complete
+                        ? t("report.hicaz.completePaths", "Ordered tetrachords", "Sıralı Dörtlü")
+                        : t("report.hicaz.partialPaths", "Other degree paths", "Sırasız Dörtlü"));
+                List<HicazDegreeEvent> events = result.includedPhrases().stream()
+                        .filter(phrase -> phrase.direction() == direction)
+                        .filter(phrase -> (phrase.events().size() == 4) == complete)
+                        .flatMap(phrase -> phrase.events().stream()).distinct().toList();
+                List<Comparison> degrees = new ArrayList<>();
+                for (var degree : HicazTetrachordDegree.values()) {
+                    degrees.add(new Comparison(Integer.toString(degree.number()), degree.theoreticalHc(),
+                            events.stream().filter(event -> event.degree() == degree)
+                                    .mapToDouble(HicazDegreeEvent::observedRelativeHc).sorted().toArray()));
+                }
+                List<Comparison> intervals = new ArrayList<>();
+                for (int lower = 1; lower <= 3; lower++) {
+                    int first = lower;
+                    double reference = HicazTetrachordDegree.fromNumber(lower + 1).theoreticalHc()
+                            - HicazTetrachordDegree.fromNumber(lower).theoreticalHc();
+                    intervals.add(new Comparison(lower + "–" + (lower + 1), reference,
+                            result.transitions().stream().filter(HicazAugmentedIntervalStudyResult.Transition::included)
+                                    .filter(value -> value.direction() == direction && value.completeTetrachord() == complete
+                                            && value.lowerDegree() == first)
+                                    .mapToDouble(HicazAugmentedIntervalStudyResult.Transition::observedHc)
+                                    .sorted().toArray()));
+                }
+                heading(document, group, 2);
+                if (!complete) paragraph(document, t("report.hicaz.partialPathDefinition", "The Other degree paths group includes short paths and paths that skip a degree. Interval averages use observed adjacent transitions that meet the analysis criteria.", "Sırasız Dörtlü grubu, dört dereceyi sırayla tamamlamayan kısa dizileri ve derece atlayan yolları kapsar. Aralık ortalamalarına ölçüm ölçütlerini karşılayan komşu geçişler girer."));
+                addPicture(document, hicazComparisonChart(group, degrees, intervals), group);
+                paragraph(document, t("report.hicaz.profileChartNotes", "Squares and dashed lines show AEU reference values. Circles and solid lines show measured means. Each label gives the value in Hc. The left panel shows degree positions from the confirmed frequency. The right panel shows adjacent interval widths. The measured line breaks where no accepted measurement exists.", "Kareler ve kesikli çizgiler AEU referansını, daireler ve düz çizgiler ölçülen ortalamayı gösterir. Her etikette Hc değeri yazılıdır. Sol panel onaylanan frekansa göre derece konumlarını, sağ panel komşu aralık genişliklerini verir. Geçerli ölçüm olmadığı yerde ortalama çizgisi kesilir."));
+                List<String[]> rows = new ArrayList<>();
+                for (Comparison value : java.util.stream.Stream.concat(degrees.stream(), intervals.stream()).toList()) {
+                    rows.add(row(value.label(), Integer.toString(value.count()), number(value.reference(), 2),
+                            number(value.mean(), 2), number(value.median(), 2), number(value.mad(), 2),
+                            signed(value.mean() - value.reference(), 2)));
+                }
+                table(document, new String[]{t("report.hicaz.degreeOrInterval", "Degree or interval", "Derece veya aralık"),
+                        "n", t("report.hicaz.referenceHc", "Reference (Hc)", "Referans (Hc)"),
+                        t("report.hicaz.meanHc", "Mean (Hc)", "Ortalama (Hc)"),
+                        t("report.hicaz.medianHc", "Median (Hc)", "Medyan (Hc)"), "MAD (Hc)",
+                        t("report.hicaz.deltaHc", "Difference (Hc)", "Sapma (Hc)")}, rows);
+                paragraph(document, intervals.stream().map(value -> t("report.hicaz.profileTableNotes",
+                        "Interval {0} averages {1} Hc from {2} measurements, with a reference of {3} Hc.",
+                        "{0} aralığının {2} ölçümdeki ortalaması {1} Hc, referansı {3} Hc.",
+                        value.label(), number(value.mean(), 2), Integer.toString(value.count()),
+                        number(value.reference(), 2))).collect(java.util.stream.Collectors.joining(" ")));
+            }
+        }
+    }
+
+    private static BufferedImage hicazComparisonChart(String group, List<Comparison> degrees, List<Comparison> intervals) {
+        BufferedImage image = canvas(1300, 570);
+        Graphics2D g = image.createGraphics();
+        prepare(g);
+        Color referenceColor = new Color(227, 238, 248);
+        Color observedColor = new Color(165, 22, 54);
+        g.setFont(new Font("SansSerif", Font.BOLD, 24));
+        g.setColor(new Color(29, 39, 53));
+        g.drawString(group, 100, 31);
+        g.setColor(referenceColor);
+        sequenceBar(g, 100, 52, 20, 20, referenceColor, true);
+        g.setColor(new Color(45, 56, 70));
+        g.drawString(t("report.hicaz.referenceHc", "Reference (Hc)", "Referans (Hc)"), 136, 70);
+        g.setColor(observedColor);
+        g.fillOval(415, 52, 20, 20);
+        g.setColor(new Color(29, 39, 53));
+        g.drawString(t("report.hicaz.meanHc", "Mean (Hc)", "Ortalama (Hc)"), 451, 70);
+        hicazChartPanel(g, degrees, 100, 650, -5, 25, 5,
+                t("report.hicaz.degreePositions", "Degree positions from tonic", "Karara göre derece konumları"),
+                referenceColor, observedColor);
+        hicazChartPanel(g, intervals, 745, 1250, 0, 20, 4,
+                t("report.hicaz.intervalWidths", "Adjacent interval widths", "Komşu aralık genişlikleri"),
+                referenceColor, observedColor);
+        g.dispose();
+        return image;
+    }
+
+    private static void hicazChartPanel(Graphics2D g, List<Comparison> values, int left, int right,
+                                        int min, int max, int step, String title, Color reference, Color observed) {
+        int top = 145, bottom = 480;
+        Color ink = new Color(29, 39, 53);
+        g.setColor(ink);
+        g.setFont(new Font("SansSerif", Font.BOLD, 24));
+        g.drawString(title, left, 115);
+        g.setFont(new Font("SansSerif", Font.PLAIN, 20));
+        for (int tick = min; tick <= max; tick += step) {
+            int y = valueY(tick, min, max, top, bottom);
+            g.setColor(new Color(221, 226, 232));
+            g.drawLine(left, y, right, y);
+            g.setColor(ink);
+            g.drawString(Integer.toString(tick), left - 43, y + 7);
+        }
+        var normalStroke = g.getStroke();
+        int spacing = (right - left) / values.size();
+        for (int index = 1; index < values.size(); index++) {
+            Comparison prior = values.get(index - 1);
+            Comparison current = values.get(index);
+            int x = left + (2 * index + 1) * (right - left) / (2 * values.size());
+            g.setColor(new Color(61, 99, 137));
+            g.setStroke(new BasicStroke(3, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND,
+                    10, new float[]{9, 7}, 0));
+            g.drawLine(x - spacing - 13, valueY(prior.reference(), min, max, top, bottom),
+                    x - 13, valueY(current.reference(), min, max, top, bottom));
+            if (prior.count() > 0 && current.count() > 0) {
+                g.setColor(observed);
+                g.setStroke(new BasicStroke(3));
+                g.drawLine(x - spacing + 15, valueY(prior.mean(), min, max, top, bottom),
+                        x + 15, valueY(current.mean(), min, max, top, bottom));
+            }
+        }
+        g.setStroke(normalStroke);
+        for (int index = 0; index < values.size(); index++) {
+            Comparison value = values.get(index);
+            int x = left + (2 * index + 1) * (right - left) / (2 * values.size());
+            int referenceY = valueY(value.reference(), min, max, top, bottom);
+            sequenceBar(g, x - 21, referenceY - 8, 16, 16, reference, true);
+            comparisonLabel(g, number(value.reference(), 2), x - 13, referenceY, false, top, bottom);
+            if (value.count() > 0) {
+                int meanY = valueY(value.mean(), min, max, top, bottom);
+                g.setColor(observed);
+                g.fillOval(x + 6, meanY - 9, 18, 18);
+                comparisonLabel(g, number(value.mean(), 2), x + 15, meanY, true, top, bottom);
+            }
+            g.setColor(ink);
+            g.drawString(value.label(), x - 12, bottom + 30);
+            g.drawString("n=" + value.count(), x - 20, bottom + 58);
+        }
+    }
+
+    private static void comparisonLabel(Graphics2D graphics, String value, int x, int y,
+                                        boolean measured, int top, int bottom) {
+        Graphics2D g = (Graphics2D) graphics.create();
+        g.setFont(new Font("SansSerif", measured ? Font.BOLD : Font.PLAIN, 22));
+        int width = g.getFontMetrics().stringWidth(value) + 10;
+        int labelX = measured ? x + 13 : x - width - 9;
+        int preferredY = measured ? y - 40 : y - 32;
+        int labelY = preferredY < top ? Math.min(bottom - 27, y + 13) : preferredY;
+        g.setColor(new Color(96, 109, 124));
+        g.drawLine(x + (measured ? 6 : -6), y + (labelY > y ? 5 : -5),
+                measured ? labelX : labelX + width, labelY + 13);
+        g.setColor(Color.WHITE);
+        g.fillRoundRect(labelX, labelY, width, 27, 6, 6);
+        g.setColor(new Color(184, 195, 206));
+        g.drawRoundRect(labelX, labelY, width, 27, 6, 6);
+        g.setColor(new Color(29, 39, 53));
+        g.drawString(value, labelX + 5, labelY + 21);
+        g.dispose();
     }
 
     private static void hicazPhrases(XWPFDocument document,
@@ -287,6 +710,9 @@ public final class SpecializedAnalysisDocxExporter {
         table(document, new String[]{"#", t("report.direction", "Direction", "Yön"), t("report.degreePath", "Degree path", "Derece yolu"),
                 t("report.time", "Time", "Zaman"), t("report.duration", "Duration", "Süre"),
                 t("report.confidence", "Confidence", "Güven"), t("report.status", "Status", "Durum"), t("report.description", "Description", "Açıklama")}, rows);
+        paragraph(document, t("report.hicaz.phraseTableNotes", "Of {0} paths, {1} enter the primary statistics. The audit rows record why the remaining paths were set aside.",
+                "{0} derece yolunun {1} tanesi ana istatistiğe girer. Diğer yolların dışarıda bırakılma gerekçeleri denetim satırlarında yazılıdır.",
+                Integer.toString(result.phrases().size()), Integer.toString(result.includedPhrases().size())));
 
         heading(document, t("report.hicaz.directMeasurements", "Direct augmented-interval measurements", "Doğrudan artık aralık ölçümleri"), 2);
         List<String[]> intervalRows = result.directIntervals().stream().map(value -> row(
@@ -299,6 +725,37 @@ public final class SpecializedAnalysisDocxExporter {
                 t("report.time", "Time", "Zaman"), t("report.observedInterval", "Observed interval C/Hc", "Gözlenen aralık C/Hc"),
                 t("report.deviationFrom12Hc", "Deviation from 12 Hc", "12 Hc'den sapma"),
                 t("report.confidence", "Confidence", "Güven"), t("report.status", "Status", "Durum")}, intervalRows);
+        paragraph(document, t("report.hicaz.directTableNotes",
+                "Each row links a measured middle interval to its source phrase and shows its width relative to the 12 Hc reference.",
+                "Her satır ölçülen 2↔3 aralığını kaynak cümlesiyle eşleştirir ve 12 Hc referansına göre genişliğini gösterir."));
+        heading(document, t("report.hicaz.transitionAudit", "Adjacent transition endpoints",
+                "Komşu geçişlerin uç olayları"), 2);
+        paragraph(document, t("report.hicaz.transitionRule",
+                "For repeated degrees the departure uses the last part and the arrival uses the first part. × indicates the number of parts. The primary sample requires endpoints of at least 60 ms and a gap of at most 100 ms.",
+                "Tekrarlanan derecede çıkışın son, varışın ilk parçası kullanılır. × işareti parça sayısını gösterir. Ana örneklemde uçlar en az 60 ms ve aralarındaki boşluk en çok 100 ms olmalıdır."));
+        table(document, new String[]{t("report.phrase", "Phrase", "Cümle"),
+                t("report.degreePath", "Degree path", "Derece yolu"),
+                t("report.hicaz.departure", "Departure", "Çıkış ucu"),
+                t("report.hicaz.arrival", "Arrival", "Varış ucu"),
+                t("report.hicaz.gap", "Gap", "Boşluk"),
+                t("report.observedInterval", "Observed interval C/Hc", "Gözlenen aralık C/Hc"),
+                t("report.status", "Status", "Durum")},
+                result.transitions().stream().map(value -> row(
+                        Integer.toString(value.phraseIndex()),
+                        value.before().degree().number() + "→" + value.after().degree().number(),
+                        transitionEndpoint(value.before(), value.fromPartCount()),
+                        transitionEndpoint(value.after(), value.toPartCount()), seconds(value.gapSeconds()),
+                        pair(value.observedHc() * AnalysisConfig.COMMA_CENT),
+                        value.included() ? primaryStatus() : localizedReason(value.auditReason()))).toList());
+        paragraph(document, t("report.hicaz.endpointTableNotes",
+                "The two time ranges show the source events used for the interval. The status marks whether the transition contributes to the general means.",
+                "İki zaman aralığı ölçümde kullanılan perde olaylarını gösterir. Durum sütunu geçişin genel ortalamaya katılıp katılmadığını belirtir."));
+    }
+
+    private static String transitionEndpoint(HicazDegreeEvent event, int parts) {
+        return "#" + event.index() + "  " + number(event.observedHertz(), 3) + " Hz\n"
+                + timeRange(event.startSeconds(), event.endSeconds()) + "  " + percent(event.confidence())
+                + (parts > 1 ? "  ×" + parts : "");
     }
 
     private static void hicazEvents(XWPFDocument document,
@@ -309,13 +766,37 @@ public final class SpecializedAnalysisDocxExporter {
                 Integer.toString(value.index()), degreeLabel(value.degree()),
                 timeRange(value.startSeconds(), value.endSeconds()), seconds(value.durationSeconds()),
                 number(value.observedHertz(), 3) + " Hz", pair(value.observedRelativeCent()),
-                pair(value.deviationCent()), intonationLabel(value), percent(value.confidence()),
+                pair(value.deviationCent()), intonationLabel(value), percent(value.confidence()) + " / " + number(value.stabilityCent(), 1),
                 value.included() ? t("report.primaryCandidate", "Primary-statistics candidate", "Ana istatistik adayı")
                         : localizedReason(value.auditReason()))).toList();
         table(document, new String[]{"#", t("report.degree", "Degree", "Derece"), t("report.time", "Time", "Zaman"),
                 t("report.duration", "Duration", "Süre"), "Hz", t("report.relativeCHc", "Relative to tonic C/Hc", "Karara göre C/Hc"),
                 t("report.deviationCHc", "Deviation C/Hc", "Sapma C/Hc"), t("report.interpretation", "Interpretation", "Yorum"),
-                t("report.confidence", "Confidence", "Güven"), t("report.status", "Status", "Durum")}, rows);
+                t("report.hicaz.confidenceSpread", "Confidence / spread (cent)", "Güven / dağılım (cent)"), t("report.status", "Status", "Durum")}, rows);
+        paragraph(document, t("report.hicaz.eventTableNotes",
+                "The table contains {0} degree events. Its time ranges and frequencies allow individual measurements to be checked against the recording.",
+                "Tabloda {0} perde olayı var. Zaman aralıkları ve frekanslar, tek tek ölçümlerin ses kaydından kontrol edilmesini sağlar.",
+                Integer.toString(rows.size())));
+        heading(document, t("report.hicaz.registerAudit", "Octave and periodicity evidence",
+                "Oktav ve periyodisite kanıtı"), 2);
+        paragraph(document, t("report.hicaz.registerMethod",
+                "Scores describe waveform periodicity at half, observed and twice the reported frequency. Octave candidates are flagged for review and retain their original frequency.",
+                "Puanlar dalga biçiminin yarım, ölçülen ve çift frekanstaki periyodisitesini gösterir. Oktav adayları denetim için işaretlenir ve özgün frekans korunur."));
+        table(document, new String[]{"#", t("report.time", "Time", "Zaman"), "Hz",
+                t("report.relativeCHc", "Relative to tonic C/Hc", "Karara göre C/Hc"), "⌊Hc/53⌋",
+                "½× / 1× / 2×", t("report.status", "Status", "Durum")},
+                result.events().stream().filter(value -> value.registerEvidence() != null
+                        && value.registerEvidence().suspected()).map(value -> row(
+                        Integer.toString(value.index()), timeRange(value.startSeconds(), value.endSeconds()),
+                        number(value.observedHertz(), 3), pair(value.observedRelativeCent()),
+                        Integer.toString((int) Math.floor(value.observedRelativeHc() / 53)),
+                        number(value.registerEvidence().half(), 3) + " / "
+                                + number(value.registerEvidence().observed(), 3) + " / "
+                                + number(value.registerEvidence().twice(), 3),
+                        t("report.hicaz.octaveSuspected", "Octave candidate", "Oktav şüphesi"))).toList());
+        paragraph(document, t("report.hicaz.octaveTableNotes",
+                "Each flagged row shows competing periodicity scores and keeps the reported frequency for review.",
+                "İşaretlenen satırlar alternatif periyodisite puanlarını gösterir. Ölçülen frekans denetim için korunur."));
     }
 
     private static void glissandoTheory(XWPFDocument document,
@@ -419,6 +900,13 @@ public final class SpecializedAnalysisDocxExporter {
                 ? t("report.chart.overallDeviations", "Overall degree deviations", "Genel derece sapmaları")
                 : directionLabel(direction) + " " + t("report.chart.degreeDeviations", "degree deviations", "derece sapmaları"), left, 45);
         double limit = 90.0;
+        g.setFont(new Font("SansSerif", Font.PLAIN, 20));
+        g.drawString("Hc", left - 65, top - 16);
+        for (int tick = -3; tick <= 3; tick++) {
+            int y = valueY(tick * AnalysisConfig.COMMA_CENT, -limit, limit, top, bottom);
+            g.setColor(new Color(100, 112, 129));
+            g.drawString(Integer.toString(tick), left - 44, y + 6);
+        }
         int zeroY = valueY(0.0, -limit, limit, top, bottom);
         g.setColor(new Color(45, 55, 70)); g.setStroke(new BasicStroke(3f));
         g.drawLine(left, zeroY, right, zeroY);
@@ -436,8 +924,8 @@ public final class SpecializedAnalysisDocxExporter {
             List<HicazDegreeEvent> events = result.events().stream()
                     .filter(HicazDegreeEvent::included)
                     .filter(value -> value.degree().number() == number)
-                    .filter(value -> direction == null || result.includedPhrases().stream()
-                            .filter(phrase -> phrase.direction() == direction)
+                    .filter(value -> result.includedPhrases().stream()
+                            .filter(phrase -> direction == null || phrase.direction() == direction)
                             .anyMatch(phrase -> phrase.events().stream()
                                     .anyMatch(event -> event.index() == value.index())))
                     .toList();
@@ -509,6 +997,11 @@ public final class SpecializedAnalysisDocxExporter {
 
     private static void addPicture(XWPFDocument document, BufferedImage image, String description)
             throws IOException {
+        addPicture(document, image, description, false);
+    }
+
+    private static void addPicture(XWPFDocument document, BufferedImage image, String description,
+                                   boolean preserveAspect) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         ImageIO.write(image, "png", bytes);
         XWPFParagraph paragraph = document.createParagraph();
@@ -516,7 +1009,7 @@ public final class SpecializedAnalysisDocxExporter {
         try (ByteArrayInputStream input = new ByteArrayInputStream(bytes.toByteArray())) {
             XWPFRun run = paragraph.createRun();
             run.addPicture(input, Document.PICTURE_TYPE_PNG, description + ".png",
-                    Units.toEMU(500), Units.toEMU(215));
+                    Units.toEMU(500), Units.toEMU(preserveAspect ? 500.0 * image.getHeight() / image.getWidth() : 215));
         } catch (Exception exception) {
             throw new IOException(t("report.chartInsertFailed", "The report chart could not be inserted", "Rapor grafiği eklenemedi"), exception);
         }

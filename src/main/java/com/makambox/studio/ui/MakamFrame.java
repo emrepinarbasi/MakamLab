@@ -594,9 +594,7 @@ public final class MakamFrame extends JFrame {
                 "Seçili bölgeyi oynat"));
         listenSelectionButton.getAccessibleContext().setAccessibleName(
                 localized("transport.play", "Oynat"));
-        pauseButton.setToolTipText(playback.isPaused()
-                ? localized("transport.resume", "Oynatmayı sürdür")
-                : localized("transport.pause", "Oynatmayı duraklat"));
+        pauseButton.setToolTipText(localized("transport.pause", "Oynatmayı duraklat"));
         pauseButton.getAccessibleContext().setAccessibleName(
                 localized("transport.pause", "Duraklat"));
         stopButton.setToolTipText(localized("transport.stop", "Oynatmayı durdur"));
@@ -668,7 +666,9 @@ public final class MakamFrame extends JFrame {
             activeModuleBadge.setVisible(false);
         }
         if (selected != null) refreshAnalysisModeControls();
-        setTitle(localized("app.title", "MakamLab — Akademik İcra Analizi"));
+        if (!headerWorkActions.isVisible() || selected == null) {
+            setTitle(localized("app.title", "MakamLab — Akademik İcra Analizi"));
+        }
         i18n.applyOrientation(this);
         revalidate();
         repaint();
@@ -782,6 +782,7 @@ public final class MakamFrame extends JFrame {
 
     private void showHomeMenu() {
         stopPlayback();
+        setTitle(localized("app.title", "MakamLab — Akademik İcra Analizi"));
         rootLayout.show(rootCards, HOME_CARD);
         headerActionsLayout.show(headerActions, HOME_CARD);
         activeModuleBadge.setVisible(false);
@@ -831,6 +832,7 @@ public final class MakamFrame extends JFrame {
         }
         activeModuleIcon.setIcon(loadMenuIcon(iconName, 24));
         activeModuleLabel.setText(label);
+        setTitle("MakamLab — " + label);
         activeModuleBadge.setToolTipText(localized("module.active", "Etkin bölüm") + ": " + label);
         activeModuleBadge.setVisible(true);
         if (activeModuleBadge.getParent() != null) activeModuleBadge.getParent().revalidate();
@@ -879,6 +881,19 @@ public final class MakamFrame extends JFrame {
         evidenceTimeline.setPreferredSize(new Dimension(120, 18));
         evidenceTimeline.setMaximumSize(new Dimension(Integer.MAX_VALUE, 18));
         evidenceTimeline.add(evidencePanel.timeScrollBar(), BorderLayout.CENTER);
+        JPanel zoomControls = new JPanel(new GridLayout(1, 2, 3, 0));
+        zoomControls.setOpaque(false);
+        JButton zoomOut = button("−");
+        JButton zoomIn = button("+");
+        zoomOut.setToolTipText(localized("waveEditor.zoomOut.tooltip", "Zaman düzleminde uzaklaştır"));
+        zoomIn.setToolTipText(localized("waveEditor.zoomIn.tooltip", "Zaman düzleminde yakınlaştır"));
+        zoomOut.getAccessibleContext().setAccessibleName(zoomOut.getToolTipText());
+        zoomIn.getAccessibleContext().setAccessibleName(zoomIn.getToolTipText());
+        zoomOut.addActionListener(event -> evidencePanel.zoomTime(1.8));
+        zoomIn.addActionListener(event -> evidencePanel.zoomTime(.55));
+        zoomControls.add(zoomOut);
+        zoomControls.add(zoomIn);
+        evidenceTimeline.add(zoomControls, BorderLayout.EAST);
         evidenceCard.add(evidenceTimeline, BorderLayout.SOUTH);
         // Keep the waveform as a compact inspection strip.  The detailed
         // analysis table below needs the larger share of the vertical space.
@@ -1498,7 +1513,7 @@ public final class MakamFrame extends JFrame {
                                 directionalInterval.lower(), directionalInterval.upper()) : null;
                 HicazAugmentedIntervalStudyResult hicaz =
                         mode == MakamAnalysisMode.HICAZ_AUGMENTED_INTERVAL
-                                ? hicazAnalyzer.analyze(all, tonicForRun) : null;
+                                ? hicazAnalyzer.analyze(all, tonicForRun, audio) : null;
                 PitchPairGlissandoStudyResult glissando = null;
                 if (mode == MakamAnalysisMode.GLISSANDO_ANALYSIS) {
                     PitchPairGlissandoRequest request = PitchPairGlissandoRequest.academicDefaults(
@@ -2174,6 +2189,12 @@ public final class MakamFrame extends JFrame {
     private void listenSelection() {
         AudioData currentAudio = audio;
         if (currentAudio == null) return;
+        if (playback.isPaused()) {
+            playback.resume();
+            evidencePanel.beginPlaybackFollow(playback.positionSeconds());
+            updateButtons();
+            return;
+        }
         if (hasPlayableSelection()) {
             startContinuousPlayback(selectionStart, selectionEnd);
         } else {
@@ -2191,12 +2212,7 @@ public final class MakamFrame extends JFrame {
     }
 
     private void togglePause() {
-        if (playback.isPaused()) {
-            playback.resume();
-            evidencePanel.beginPlaybackFollow(playback.positionSeconds());
-        }
-        else if (playback.isPlaying()) playback.pause();
-        else if (audio != null) listenSelection();
+        if (playback.isPlaying()) playback.pause();
         updateButtons();
     }
 
@@ -2312,10 +2328,6 @@ public final class MakamFrame extends JFrame {
         boolean waveformPlaybackActive = playing || (continuousPlayback && playbackChunkStarting);
         evidencePanel.setPlaybackPosition(position, waveformPlaybackActive);
         if (report != null) editorPanel.setPlaybackPosition(position, playing);
-        pauseButton.setText(playback.isPaused() ? "▶" : "⏸");
-        pauseButton.setToolTipText(playback.isPaused()
-                ? localized("transport.resume", "Oynatmayı sürdür")
-                : localized("transport.pause", "Oynatmayı duraklat"));
         updateButtons();
     }
 
@@ -2400,7 +2412,7 @@ public final class MakamFrame extends JFrame {
         // Play is a recording-level transport, not a selection-only action.
         // When no selection exists listenSelection() starts at the beginning.
         listenSelectionButton.setEnabled(!busy && audio != null);
-        pauseButton.setEnabled(!busy && (playback.isPlaying() || playback.isPaused()));
+        pauseButton.setEnabled(!busy && playback.isPlaying());
         stopButton.setEnabled(!busy && (playback.hasClip() || continuousPlayback || playbackChunkStarting));
         waveEditorButton.setEnabled(!busy && audio != null);
         boolean analysisActionVisible = !busy && audio != null;

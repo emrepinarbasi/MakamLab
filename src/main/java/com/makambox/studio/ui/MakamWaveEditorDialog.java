@@ -166,7 +166,7 @@ final class MakamWaveEditorDialog extends JDialog {
                 "Zaman penceresinde sağa/sola gezin"));
         timelineScroll.addAdjustmentListener(event -> {
             if (updatingTimelineScroll) return;
-            canvas.scrollTo(event.getValue(), true);
+            canvas.scrollTo(event.getValue());
         });
         JPanel waveformArea = new JPanel(new BorderLayout(0, 3));
         waveformArea.setOpaque(false);
@@ -238,20 +238,15 @@ final class MakamWaveEditorDialog extends JDialog {
     private void configureActions() {
         playButton.addActionListener(event -> play(false));
         previewButton.addActionListener(event -> play(true));
-        pauseButton.addActionListener(event -> {
-            if (playback.isPaused()) {
-                playback.resume();
-                canvas.beginPlaybackFollow(model.secondsToSample(
-                        absolutePlaybackSeconds(playRangeStart, playback.positionSeconds())));
-            } else playback.pause();
-            updateButtons();
-        });
+        pauseButton.addActionListener(event -> { playback.pause(); updateButtons(); });
         stopButton.addActionListener(event -> stopPlayback());
         cutButton.addActionListener(event -> editSelection(Edit.CUT));
         deleteButton.addActionListener(event -> editSelection(Edit.DELETE));
         trimButton.addActionListener(event -> editSelection(Edit.TRIM));
         splitButton.addActionListener(event -> {
+            stopPlayback();
             model.splitAt(cursorSample);
+            canvas.selectSplitSegment(cursorSample);
             canvas.repaint(); updateInformation();
         });
         pasteButton.addActionListener(event -> {
@@ -265,7 +260,7 @@ final class MakamWaveEditorDialog extends JDialog {
         cutButton.setToolTipText(tr("waveEditor.cut.tooltip",
                 "Seçimi çıkarır ve düzenleyici panosuna alır"));
         splitButton.setToolTipText(tr("waveEditor.split.tooltip",
-                "İmleçte bölüm sınırı oluşturur; bölümü seçmek için çift tıklayın"));
+                "İmleçte bölüm sınırı oluşturur; bölümü seçmek için tıklayın"));
         deleteButton.setToolTipText(tr("waveEditor.delete.tooltip", "Seçimi panoya almadan siler"));
         trimButton.setToolTipText(tr("waveEditor.trim.tooltip", "Yalnız seçili aralığı bırakır"));
         pasteButton.setToolTipText(tr("waveEditor.paste.tooltip", "Kesilen sesi imleç konumuna yapıştırır"));
@@ -275,11 +270,6 @@ final class MakamWaveEditorDialog extends JDialog {
         root.getActionMap().put("play-pause", new AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent event) {
                 if (playback.isPlaying()) playback.pause();
-                else if (playback.isPaused()) {
-                    playback.resume();
-                    canvas.beginPlaybackFollow(model.secondsToSample(
-                            absolutePlaybackSeconds(playRangeStart, playback.positionSeconds())));
-                }
                 else play(false);
                 updateButtons();
             }
@@ -296,6 +286,13 @@ final class MakamWaveEditorDialog extends JDialog {
 
     private void play(boolean shortPreview) {
         if (model.sampleCount() == 0) return;
+        if (!shortPreview && playback.isPaused()) {
+            playback.resume();
+            canvas.beginPlaybackFollow(model.secondsToSample(
+                    absolutePlaybackSeconds(playRangeStart, playback.positionSeconds())));
+            updateButtons();
+            return;
+        }
         int start = hasSelection() ? selectionStart : cursorSample;
         int end = requestedPlaybackEnd(start, shortPreview, hasSelection(), selectionEnd,
                 model.sampleCount(), model.sampleRate());
@@ -548,7 +545,7 @@ final class MakamWaveEditorDialog extends JDialog {
         splitButton.setEnabled(!saving && cursorSample > 0 && cursorSample < model.sampleCount());
         pasteButton.setEnabled(!saving && model.hasClipboard());
         undoButton.setEnabled(!saving && model.canUndo());
-        pauseButton.setEnabled(!saving && (playback.isPlaying() || playback.isPaused()));
+        pauseButton.setEnabled(!saving && playback.isPlaying());
         stopButton.setEnabled(!saving && (playback.hasClip() || continuousPlayback));
         applyButton.setEnabled(!saving && model.sampleCount() > 0);
         canvas.setEnabled(!saving);
@@ -571,7 +568,7 @@ final class MakamWaveEditorDialog extends JDialog {
         if (playback.hasClip() || (continuousPlayback && playbackChunkStarting)) {
             positionLabel.setText(formatTime(editorPosition) + " / " + formatTime(model.durationSeconds()));
             canvas.playbackSeconds = editorPosition;
-            if (playing) canvas.followPlayback(editorPosition);
+            if (playing && !canvas.draggingSelection) canvas.followPlayback(editorPosition);
         } else canvas.playbackSeconds = Double.NaN;
         canvas.repaint(); updateButtons();
     }
@@ -725,38 +722,59 @@ final class MakamWaveEditorDialog extends JDialog {
         private double playbackSeconds = Double.NaN;
         private boolean playbackFollow;
         private boolean resumePlaybackAfterClick;
+        private boolean draggingSelection;
+        private int resizeEdge;
+        private int originalStart;
+        private int originalEnd;
 
         WaveCanvas() {
             setOpaque(true); setBackground(CANVAS); setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
             MouseAdapter mouse = new MouseAdapter() {
+                @Override public void mouseMoved(MouseEvent event) {
+                    setCursor(Cursor.getPredefinedCursor(selectionEdge(event.getX()) == 0
+                            ? Cursor.CROSSHAIR_CURSOR : Cursor.E_RESIZE_CURSOR));
+                }
                 @Override public void mousePressed(MouseEvent event) {
-                    resumePlaybackAfterClick = playback.isPlaying() || continuousPlayback;
-                    playbackFollow = false;
-                    pressX = event.getX(); pressSample = xToSample(event.getX());
-                    cursorSample = pressSample; selectionStart = selectionEnd = pressSample;
-                    cachedSelectionPitch = null; lastSelectionPitchUpdateNanos = 0L;
-                    updateInformation();
+                    if (!SwingUtilities.isLeftMouseButton(event) || saving) return;
+                    resizeEdge = selectionEdge(event.getX());
+                    originalStart = selectionStart;
+                    originalEnd = selectionEnd;
+                    resumePlaybackAfterClick = playback.isPlaying() || continuousPlayback && !playback.isPaused();
+                    pressX = event.getX();
+                    pressSample = xToSample(pressX);
+                    draggingSelection = true;
+                    if (resizeEdge == 0) cursorSample = pressSample;
                 }
                 @Override public void mouseDragged(MouseEvent event) {
-                    cursorSample = xToSample(event.getX());
-                    selectionStart = Math.min(pressSample, cursorSample);
-                    selectionEnd = Math.max(pressSample, cursorSample);
+                    if ((event.getModifiersEx() & InputEvent.BUTTON1_DOWN_MASK) == 0 || saving) return;
+                    updateDrag(event.getX());
                     updateInformation();
                 }
                 @Override public void mouseReleased(MouseEvent event) {
-                    cursorSample = xToSample(event.getX());
-                    if (Math.abs(event.getX() - pressX) < 4) selectionStart = selectionEnd = cursorSample;
-                    else {
-                        selectionStart = Math.min(pressSample, cursorSample);
-                        selectionEnd = Math.max(pressSample, cursorSample);
+                    if (!SwingUtilities.isLeftMouseButton(event) || saving) return;
+                    boolean dragged = Math.abs(event.getX() - pressX) >= 4;
+                    if (dragged) {
+                        updateDrag(event.getX());
+                    } else if (resizeEdge != 0) {
+                        selectionStart = originalStart;
+                        selectionEnd = originalEnd;
+                    } else {
+                        int sample = xToSample(event.getX());
+                        cursorSample = selectionStart = selectionEnd = sample;
+                        if (!model.splitPoints().isEmpty()) {
+                            selectSplitSegment(sample);
+                            cursorSample = sample;
+                        }
+                        if (resumePlaybackAfterClick && event.getClickCount() == 1) {
+                            int end = hasSelection() ? selectionEnd : model.sampleCount();
+                            startContinuousPlayback(sample, end);
+                        }
                     }
-                    if (event.getClickCount() >= 2) selectSplitSegment(cursorSample);
-                    cachedSelectionPitch = null; lastSelectionPitchUpdateNanos = 0L;
+                    draggingSelection = false;
+                    resizeEdge = 0;
+                    cachedSelectionPitch = null;
+                    lastSelectionPitchUpdateNanos = 0L;
                     updateInformation();
-                    if (resumePlaybackAfterClick && event.getClickCount() == 1
-                            && Math.abs(event.getX() - pressX) < 4) {
-                        play(false);
-                    }
                     resumePlaybackAfterClick = false;
                 }
                 @Override public void mouseWheelMoved(MouseWheelEvent event) {
@@ -773,6 +791,28 @@ final class MakamWaveEditorDialog extends JDialog {
                 }
             });
             TrackpadZoomSupport.install(this, amount -> zoom(Math.exp(-amount * 1.8), getWidth() / 2));
+        }
+
+        private int selectionEdge(int x) {
+            if (!hasSelection() || x < 22 || x > getWidth() - 22) return 0;
+            int startDistance = Math.abs(x - sampleToX(selectionStart));
+            int endDistance = Math.abs(x - sampleToX(selectionEnd));
+            if (Math.min(startDistance, endDistance) > 6) return 0;
+            return startDistance <= endDistance ? -1 : 1;
+        }
+
+        private void updateDrag(int x) {
+            cursorSample = xToSample(x);
+            if (resizeEdge < 0) {
+                selectionStart = Math.min(cursorSample, originalEnd - 2);
+                selectionEnd = originalEnd;
+            } else if (resizeEdge > 0) {
+                selectionStart = originalStart;
+                selectionEnd = Math.max(cursorSample, originalStart + 2);
+            } else {
+                selectionStart = Math.min(pressSample, cursorSample);
+                selectionEnd = Math.max(pressSample, cursorSample);
+            }
         }
 
         void fit() {
@@ -802,15 +842,15 @@ final class MakamWaveEditorDialog extends JDialog {
         void zoom(double factor) { zoom(factor, getWidth() / 2); }
         void zoom(double factor, int anchorX) {
             // Keep the playhead inside the editor after pinch or +/- zoom while
-            // audio is running. Explicit pan/scroll remains a manual override.
+            // audio is running.
             boolean keepPlaybackFollow = playbackFollow
                     && (playback.isPlaying() || continuousPlayback)
                     && Double.isFinite(playbackSeconds);
             if (!keepPlaybackFollow) playbackFollow = false;
             int length = Math.max(1, model.sampleCount());
             int span = Math.max(1, viewEnd - viewStart);
-            int next = Math.max(Math.round(model.sampleRate() * .12f),
-                    Math.min(length, (int) Math.round(span * factor)));
+            int next = Math.min(length, Math.max(Math.round(model.sampleRate() * .12f),
+                    (int) Math.round(span * factor)));
             int anchor = xToSample(anchorX);
             double ratio = (anchor - viewStart) / (double) span;
             viewStart = Math.max(0, Math.min(length - next, anchor - (int) Math.round(next * ratio)));
@@ -820,7 +860,6 @@ final class MakamWaveEditorDialog extends JDialog {
             repaint();
         }
         void pan(double fraction) {
-            playbackFollow = false;
             int span = Math.max(1, viewEnd - viewStart);
             int delta = (int) Math.round(span * fraction);
             viewStart = Math.max(0, Math.min(Math.max(0, model.sampleCount() - span), viewStart + delta));
@@ -829,8 +868,7 @@ final class MakamWaveEditorDialog extends JDialog {
             repaint();
         }
 
-        void scrollTo(int requestedStart, boolean manual) {
-            if (manual) playbackFollow = false;
+        void scrollTo(int requestedStart) {
             int length = Math.max(1, model.sampleCount());
             int span = Math.max(1, Math.min(length, viewEnd - viewStart));
             viewStart = Math.max(0, Math.min(length - span, requestedStart));
@@ -919,6 +957,8 @@ final class MakamWaveEditorDialog extends JDialog {
                 int x1 = sampleToX(selectionStart), x2 = sampleToX(selectionEnd);
                 g.setColor(new Color(59, 130, 246, 52)); g.fillRect(x1, top, Math.max(2, x2 - x1), bottom - top);
                 g.setColor(new Color(37, 99, 235)); g.drawLine(x1, top, x1, bottom); g.drawLine(x2, top, x2, bottom);
+                g.fillRect(x1 - 3, center - 9, 7, 18);
+                g.fillRect(x2 - 3, center - 9, 7, 18);
             }
             for (int split : model.splitPoints()) {
                 if (split <= viewStart || split >= viewEnd) continue;

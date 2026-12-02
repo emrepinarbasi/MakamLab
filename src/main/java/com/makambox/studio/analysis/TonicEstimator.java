@@ -14,12 +14,12 @@ public final class TonicEstimator {
 
     public Estimate estimate(List<PitchFrame> frames) {
         if (frames.isEmpty()) return new Estimate(220.0, 0.0);
-        Estimate finalNote = estimateFromFinalStableNote(frames);
+        Estimate finalNote = finalStableCandidate(frames);
         if (finalNote != null) return finalNote;
         return estimateFromGlobalHistogram(frames);
     }
 
-    private static Estimate estimateFromFinalStableNote(List<PitchFrame> frames) {
+    public static Estimate finalStableCandidate(List<PitchFrame> frames) {
         int window = Math.min(45, frames.size());
         int minimumVoiced = Math.min(12, Math.max(5, window / 3));
         for (int end = frames.size() - 1; end >= window - 1; end--) {

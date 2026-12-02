@@ -64,7 +64,7 @@ def main() -> int:
         package("SPDXRef-JavaRuntime", "OpenJDK runtime", "21",
                 "GPL-2.0-with-classpath-exception", "NOASSERTION"),
         package("SPDXRef-FFmpegWindows", "FFmpeg Windows LGPL shared build",
-                "9.0.2", "LGPL-2.1-or-later", "https://github.com/BtbN/FFmpeg-Builds"),
+                "9.1", "LGPL-2.1-or-later", "https://github.com/BtbN/FFmpeg-Builds"),
         package("SPDXRef-FFmpegUbuntu", "FFmpeg Ubuntu system package",
                 "distribution-provided", "NOASSERTION", "https://packages.ubuntu.com/ffmpeg"),
     ]

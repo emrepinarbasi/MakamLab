@@ -169,7 +169,7 @@
     {
       "SPDXID": "SPDXRef-FFmpegWindows",
       "name": "FFmpeg Windows LGPL shared build",
-      "versionInfo": "9.0.2",
+      "versionInfo": "9.1",
       "downloadLocation": "https://github.com/BtbN/FFmpeg-Builds",
       "filesAnalyzed": false,
       "licenseConcluded": "LGPL-2.1-or-later",

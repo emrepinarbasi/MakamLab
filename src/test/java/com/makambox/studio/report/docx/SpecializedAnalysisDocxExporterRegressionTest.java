@@ -42,18 +42,46 @@ public final class SpecializedAnalysisDocxExporterRegressionTest {
         try {
             HicazAugmentedIntervalStudyResult hicaz = new HicazAugmentedIntervalStudyResult(
                     220.0, List.of(), List.of(), List.of(), Map.of(), Map.of(), Map.of());
-            exporter.exportHicaz(metadata, hicaz, hicazPath);
-            assertDocxContract(hicazPath, 10, 3,
+            var hicazMetadata = new SpecializedAnalysisMetadata(
+                    "örnek.wav", Path.of("/tmp/örnek.wav"), 12.5, 44_100,
+                    "Tek kanal", "Uşşak", "Dügâh", 220.0,
+                    "Grafikten kullanıcı seçimi", "MakamLab V1",
+                    new SpecializedAnalysisMetadata.TonicEvidence(1.0, 2.0, .99, 38, 1.58, 371.2441));
+            exporter.exportHicaz(hicazMetadata, hicaz, hicazPath);
+            try (ZipFile zip = new ZipFile(hicazPath.toFile())) {
+                String xml = new String(zip.getInputStream(zip.getEntry("word/document.xml")).readAllBytes(),
+                        StandardCharsets.UTF_8);
+                for (String forbidden : List.of("Uşşak", "Dügâh", "AEÜ")) {
+                    if (xml.contains(forbidden)) throw new AssertionError("Unexpected cover label: " + forbidden);
+                }
+                for (String required : List.of("220,0000 Hz", "371,2441 Hz", "AEU Hicaz (53 Hc)",
+                        "Hicaz dörtlüsünün 2. ve 3. dereceleri arasındaki artık aralık")) {
+                    if (!xml.contains(required)) throw new AssertionError("Missing cover text: " + required);
+                }
+            }
+            assertDocxContract(hicazPath, 19, 7,
                     List.of(
                             "Artık Aralık Analizi",
+                            "Onaylanan referans frekansı",
+                            "Son kararlı ses adayı",
+                            "Karşılaştırma profili",
                             "Rapor nasıl okunur?",
-                            "Kuramsal Hicaz dörtlüsü",
+                            "Kuramsal referans değerleri",
                             "Genel derece özeti",
+                            "1. ve 4. derece arasındaki toplam aralık",
+                            "Sıralı dörtlülerde ortalama",
+                            "Altı komşu aralık",
+                            "Sıralı ikili aralık ortalaması",
+                            "Yönlere göre AEU referans karşılaştırması",
+                            "Sıralı Dörtlü",
+                            "Sırasız Dörtlü",
                             "Çıkıcı cümleler",
                             "İnici cümleler",
                             "Tespit edilen yönsel cümleler",
                             "Doğrudan artık aralık ölçümleri",
+                            "Komşu geçişlerin uç olayları",
                             "Derece olaylarının tek tek dökümü",
+                            "Oktav ve periyodisite kanıtı",
                             "Yöntem özeti",
                             "Yorumlama sınırları"),
                     List.of(

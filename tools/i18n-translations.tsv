@@ -398,7 +398,7 @@ en-US	waveEditor.zoomIn.tooltip	Zoom in on the time axis
 en-US	waveEditor.cancel	Cancel
 en-US	waveEditor.apply.tooltip	Saves the edited WAV, loads it on the MakamLab home screen and recalculates the pitch track
 en-US	waveEditor.cut.tooltip	Removes the selection and places it on the editor clipboard
-en-US	waveEditor.split.tooltip	Creates a section boundary at the cursor; double-click to select the section
+en-US	waveEditor.split.tooltip	Creates a section boundary at the cursor; click to select the section
 en-US	waveEditor.delete.tooltip	Deletes the selection without placing it on the clipboard
 en-US	waveEditor.trim.tooltip	Keeps only the selected range
 en-US	waveEditor.paste.tooltip	Pastes the cut audio at the cursor position
@@ -592,14 +592,14 @@ en-US	report.hicaz.directMeasurements	Direct augmented-interval measurements
 en-US	report.hicaz.individualDegrees	Individual degree events
 en-US	report.hicaz.method.interval	The augmented interval was measured only in an actual 2→3 or 3→2 transition. Leaps such as 1→3 do not substitute for an augmented-interval measurement.
 en-US	report.hicaz.method.paths	Ascending and descending phrases were built only from degree paths that are ordered in time and move in one direction. Short same-degree splits do not break a path; their event count, duration and confidence weight remain in the evidence. A genuine reversal starts a new phrase, and short subpaths within a longer phrase are not counted separately.
-en-US	report.hicaz.method.reference	The Hicaz tetrachord is represented in the 53-Hc system by the tonic, +5 Hc, +17 Hc and +22 Hc centres.
+en-US	report.hicaz.method.reference	The AEU Hicaz comparison profile uses 0, 5, 17 and 22 Hc relative to the confirmed reference frequency.
 en-US	report.hicaz.overallChart	Overall Hicaz degree deviations
 en-US	report.hicaz.overallDegrees	Overall degree summary
 en-US	report.hicaz.overallExplanation	This table is the overall summary in which every event from reliable ascending and descending phrases is used once.
 en-US	report.hicaz.purpose	Directional analysis of the augmented interval between degrees 2 and 3 of the Hicaz tetrachord and the intonation deviations of degrees 2, 3 and 4
 en-US	report.hicaz.referenceExplanation	The tonic is degree 1. The reference sequence is 0–5–17–22 Hc. The augmented interval between degrees 2 and 3 is therefore 12 Hc, or {0} C.
 en-US	report.hicaz.theoreticalAugmented	Theoretical augmented interval
-en-US	report.hicaz.theory	Theoretical Hicaz tetrachord
+en-US	report.hicaz.theory	Theoretical reference values
 en-US	report.horizontalMixed	Horizontal/Mixed
 en-US	report.includedReason	Included / reason
 en-US	report.indicator	Indicator
@@ -1261,7 +1261,7 @@ tr-TR	waveEditor.zoomIn.tooltip	Zaman düzleminde yakınlaştır
 tr-TR	waveEditor.cancel	Vazgeç
 tr-TR	waveEditor.apply.tooltip	Düzenlenmiş WAV dosyasını kaydeder, MakamLab ana sayfasına yükler ve perde izini yeniden çıkarır
 tr-TR	waveEditor.cut.tooltip	Seçimi çıkarır ve düzenleyici panosuna alır
-tr-TR	waveEditor.split.tooltip	İmleçte bir bölüm sınırı oluşturur; bölümü seçmek için çift tıklayın
+tr-TR	waveEditor.split.tooltip	İmleçte bir bölüm sınırı oluşturur; bölümü seçmek için tıklayın
 tr-TR	waveEditor.delete.tooltip	Seçimi panoya yerleştirmeden siler
 tr-TR	waveEditor.trim.tooltip	Yalnızca seçilen aralığı korur
 tr-TR	waveEditor.paste.tooltip	Kesilen sesi imleç konumuna yapıştırır
@@ -1455,14 +1455,14 @@ tr-TR	report.hicaz.directMeasurements	Doğrudan arttırılmış aralık ölçüm
 tr-TR	report.hicaz.individualDegrees	Bireysel derece olayları
 tr-TR	report.hicaz.method.interval	Artık aralık yalnızca gerçek bir 2→3 veya 3→2 geçişinde ölçülmüştür. 1→3 gibi sıçramalar artık aralık ölçümünün yerine geçmez.
 tr-TR	report.hicaz.method.paths	Çıkıcı ve inici cümleler yalnız zaman içinde sıralanmış ve tek yönde ilerleyen derece yollarından kurulmuştur. Aynı derecedeki kısa bölünmeler yolu bozmaz; olay sayısı, süre ve güven ağırlığı kanıtta korunur. Gerçek yön değişimi yeni bir cümle başlatır ve uzun bir cümle içindeki kısa alt yollar ayrıca sayılmaz.
-tr-TR	report.hicaz.method.reference	Hicaz dörtlüu, 53-Hc sisteminde karar, +5 Hc, +17 Hc ve +22 Hc merkezleri ile temsil edilir.
+tr-TR	report.hicaz.method.reference	AEU Hicaz karşılaştırma profili, onaylanan referans frekansına göre 0, 5, 17 ve 22 Hc konumlarını kullanır.
 tr-TR	report.hicaz.overallChart	Genel Hicaz derece sapmaları
 tr-TR	report.hicaz.overallDegrees	Genel derece özeti
 tr-TR	report.hicaz.overallExplanation	Bu tablo, güvenilir çıkıcı ve inici ifadelerden elde edilen her olayın bir kez kullanıldığı genel özet tablodur.
-tr-TR	report.hicaz.purpose	Hicaz dörtlüunun 2. ve 3. dereceleri arasındaki artık aralığın yönsel analizi ve 2., 3. ve 4. derecelerin intonasyon sapmaları
+tr-TR	report.hicaz.purpose	Hicaz dörtlüsünün 2. ve 3. dereceleri arasındaki artık aralık ile 2., 3. ve 4. derece icra sapmalarının yönlere göre incelenmesi
 tr-TR	report.hicaz.referenceExplanation	Karar sesi 1. derece kabul edilmiştir. Referans dizilim 0–5–17–22 Hc olarak tanımlanmıştır. Buna göre 2. ve 3. dereceler arasındaki artık aralık 12 Hc, yani {0} C olarak hesaplanır.
 tr-TR	report.hicaz.theoreticalAugmented	Kuramsal artık aralık
-tr-TR	report.hicaz.theory	Kuramsal Hicaz dörtlü
+tr-TR	report.hicaz.theory	Kuramsal referans değerleri
 tr-TR	report.horizontalMixed	Yatay/Karma
 tr-TR	report.includedReason	Dahil / sebep
 tr-TR	report.indicator	Gösterge
@@ -1757,3 +1757,121 @@ tr-TR	report.pitchPeakDistribution	İcra edilen perde ve ara-ses tepeleri
 tr-TR	report.prose.pitchPeakDistribution	Bu grafik, seçilen inceleme alanında bulunan bütün temasları korur. Dolu noktalar ana sayısal özete alınan olayları; soluk veya içi boş noktalar ise daha kısa denetim temaslarını gösterir. Yatay konum, karar perdesine göre ölçülen Hc değeridir. Böylece adlandırılmış iki kuramsal merkezin arasında kalan sesler sessizce atılmadan görülebilir.
 tr-TR	report.pitchCentreDeviations	Gözlenen perde merkezleri ve kuramsal uzaklıklar
 tr-TR	report.prose.pitchCentreDeviations	Gözlenen merkezler, aynı gerçek F0 kanıtı korunarak en yakın kuramsal perde merkezleriyle karşılaştırılır. Negatif fark gözlenen merkezin kuramsal merkezden pest; pozitif fark ise dik olduğunu gösterir. Ayrı gözlenen tepeler, tek bir yapay ortalamada eritilmeden korunur.
+en-US	report.hicaz.pitchSpreadAudit	Pitch spread is too wide for primary statistics
+en-US	report.hicaz.shortEndpoint	Transition endpoint is shorter than 60 ms
+en-US	report.hicaz.transitionGapAudit	Transition endpoints fail the adjacency timing criterion
+tr-TR	report.hicaz.pitchSpreadAudit	Perde dağılımı ana istatistik için çok geniş
+tr-TR	report.hicaz.shortEndpoint	Geçiş ucu 60 ms altında
+tr-TR	report.hicaz.transitionGapAudit	Geçiş uçları bitişik ölçüm için zaman ölçütünü karşılamıyor
+en-US	report.hicaz.tonicEvidence	Tonic evidence
+tr-TR	report.hicaz.tonicEvidence	Karar kanıtı
+en-US	report.hicaz.profile	Comparison profile
+tr-TR	report.hicaz.profile	Karşılaştırma profili
+en-US	report.hicaz.aeu	AEU Hicaz (53 Hc)
+tr-TR	report.hicaz.aeu	AEU Hicaz (53 Hc)
+en-US	report.hicaz.tonicSelection	Confirmed selection window
+tr-TR	report.hicaz.tonicSelection	Onaylanan karar bölgesi
+en-US	report.hicaz.tonicFrames	Frames used
+tr-TR	report.hicaz.tonicFrames	Kullanılan kare sayısı
+en-US	report.hicaz.tonicMad	Selection MAD (cent)
+tr-TR	report.hicaz.tonicMad	Seçim MAD değeri (cent)
+en-US	report.hicaz.finalCandidate	Final stable pitch candidate
+tr-TR	report.hicaz.finalCandidate	Son kararlı ses adayı
+en-US	report.hicaz.comparison	Directional comparison with the AEU reference
+tr-TR	report.hicaz.comparison	Yönlere göre AEU referans karşılaştırması
+en-US	report.hicaz.comparisonMethod	Degree positions are measured from the fixed tonic. Intervals use the ratio of the two neighbouring events. Complete and partial paths have separate samples.
+tr-TR	report.hicaz.comparisonMethod	Derece konumları sabit karara göredir. Aralıklar iki komşu olayın frekans oranından hesaplanır. Tam ve kısmi yolların örnekleri ayrı gösterilir.
+en-US	report.hicaz.completePaths	Ordered tetrachords
+tr-TR	report.hicaz.completePaths	Sıralı Dörtlü
+en-US	report.hicaz.partialPaths	Other degree paths
+tr-TR	report.hicaz.partialPaths	Sırasız Dörtlü
+en-US	report.hicaz.degreeOrInterval	Degree or interval
+tr-TR	report.hicaz.degreeOrInterval	Derece veya aralık
+en-US	report.hicaz.referenceHc	Reference (Hc)
+tr-TR	report.hicaz.referenceHc	Referans (Hc)
+en-US	report.hicaz.meanHc	Mean (Hc)
+tr-TR	report.hicaz.meanHc	Ortalama (Hc)
+en-US	report.hicaz.medianHc	Median (Hc)
+tr-TR	report.hicaz.medianHc	Medyan (Hc)
+en-US	report.hicaz.deltaHc	Difference (Hc)
+tr-TR	report.hicaz.deltaHc	Sapma (Hc)
+en-US	report.hicaz.degreePositions	Degree positions from tonic
+tr-TR	report.hicaz.degreePositions	Karara göre derece konumları
+en-US	report.hicaz.intervalWidths	Adjacent interval widths
+tr-TR	report.hicaz.intervalWidths	Komşu aralık genişlikleri
+en-US	report.hicaz.transitionAudit	Adjacent transition endpoints
+tr-TR	report.hicaz.transitionAudit	Komşu geçişlerin uç olayları
+en-US	report.hicaz.transitionRule	For repeated degrees the departure uses the last part and the arrival uses the first part. × indicates the number of parts. The primary sample requires endpoints of at least 60 ms and a gap of at most 100 ms.
+tr-TR	report.hicaz.transitionRule	Tekrarlanan derecede çıkışın son, varışın ilk parçası kullanılır. × işareti parça sayısını gösterir. Ana örneklemde uçlar en az 60 ms ve aralarındaki boşluk en çok 100 ms olmalıdır.
+en-US	report.hicaz.departure	Departure
+tr-TR	report.hicaz.departure	Çıkış ucu
+en-US	report.hicaz.arrival	Arrival
+tr-TR	report.hicaz.arrival	Varış ucu
+en-US	report.hicaz.gap	Gap
+tr-TR	report.hicaz.gap	Boşluk
+en-US	report.hicaz.confidenceSpread	Confidence / spread (cent)
+tr-TR	report.hicaz.confidenceSpread	Güven / dağılım (cent)
+en-US	report.hicaz.registerAudit	Octave and periodicity evidence
+tr-TR	report.hicaz.registerAudit	Oktav ve periyodisite kanıtı
+en-US	report.hicaz.registerMethod	Scores describe waveform periodicity at half, observed and twice the reported frequency. Octave candidates are flagged for review and retain their original frequency.
+tr-TR	report.hicaz.registerMethod	Puanlar dalga biçiminin yarım, ölçülen ve çift frekanstaki periyodisitesini gösterir. Oktav adayları denetim için işaretlenir ve özgün frekans korunur.
+en-US	report.hicaz.octaveSuspected	Octave candidate
+tr-TR	report.hicaz.octaveSuspected	Oktav şüphesi
+en-US	report.hicaz.approvedFrequency	Confirmed reference frequency
+tr-TR	report.hicaz.approvedFrequency	Onaylanan referans frekansı
+en-US	report.hicaz.spanTitle	Interval between degrees 1 and 4
+tr-TR	report.hicaz.spanTitle	1. ve 4. derece arasındaki toplam aralık
+en-US	report.hicaz.stepTitle	Six adjacent intervals
+tr-TR	report.hicaz.stepTitle	Altı komşu aralık
+en-US	report.hicaz.orderedSpans	Mean in ordered four-degree sequences
+tr-TR	report.hicaz.orderedSpans	Sıralı dörtlülerde ortalama
+en-US	report.hicaz.orderedPairs	Mean of ordered adjacent intervals
+tr-TR	report.hicaz.orderedPairs	Sıralı ikili aralık ortalaması
+en-US	report.hicaz.generalSum	Sum of general adjacent means
+tr-TR	report.hicaz.generalSum	Genel komşu ortalamalarının toplamı
+en-US	report.hicaz.generalMean	General transition mean
+tr-TR	report.hicaz.generalMean	Genel geçiş ortalaması
+en-US	report.hicaz.spanGuide	The general sum combines three means from potentially different sets of transitions. The ordered measurement uses the two endpoints of each 1→2→3→4 or 4→3→2→1 sequence, then averages the widths by direction.
+tr-TR	report.hicaz.spanGuide	Genel toplam, farklı geçiş kümelerinden gelebilen üç ortalamayı toplar. Sıralı dörtlü ölçümü her 1→2→3→4 veya 4→3→2→1 dizisinin iki ucunu kullanır ve genişlikleri yönlere göre ortalar.
+en-US	report.hicaz.stepGuide	The ordered adjacent intervals use the same four pitch events in each sequence. Adding the three unrounded means in either direction gives the corresponding ordered four-degree mean. The general mean uses all accepted transitions for the specified pair and direction. n is the number of ordered sequences.
+tr-TR	report.hicaz.stepGuide	Sıralı ikili aralıklar her dizide aynı dört perde olayından ölçülür. Her yöndeki üç aralığın yuvarlanmamış ortalamaları toplandığında sıralı dörtlü ortalaması elde edilir. Genel ortalama, ilgili ikilinin o yöndeki tüm geçerli geçişlerini kullanır. n, sıralı dörtlü sayısıdır.
+en-US	report.hicaz.sourceNotes	The confirmed frequency anchors the measurements. The final stable pitch candidate is a separate estimate from the audio. The selected comparison profile supplies the reference widths.
+tr-TR	report.hicaz.sourceNotes	Ölçümler onaylanan frekansa göre yapılır. Son kararlı ses adayı kayıttan ayrı olarak hesaplanır. Kuramsal aralık genişlikleri karşılaştırma profilinden alınır.
+en-US	report.hicaz.tonicTableNotes	The time window identifies the confirmed selection. Frame count and MAD describe its sample size and pitch dispersion.
+tr-TR	report.hicaz.tonicTableNotes	Zaman aralığı onaylanan seçimi gösterir. Kare sayısı ve MAD, seçimin örnek sayısını ve perde dağılımını açıklar.
+en-US	report.hicaz.referenceTableNotes	The four reference positions are 0, 5, 17 and 22 Hc. Their adjacent widths are 5, 12 and 5 Hc. The frequencies in the table are calculated from the confirmed reference frequency.
+tr-TR	report.hicaz.referenceTableNotes	Dört referans konumu 0, 5, 17 ve 22 Hc’dir. Komşu aralıklar 5, 12 ve 5 Hc olur. Tablodaki frekanslar onaylanan referans frekansından hesaplanır.
+en-US	report.hicaz.degreeTableNotes	n counts the pitch events shown for each degree. A positive mean indicates a higher pitch than that degree’s reference and a negative mean indicates a lower pitch. The last column counts events within one Hc of the reference.
+tr-TR	report.hicaz.degreeTableNotes	n, her derece için ölçülen perde olayı sayısıdır. Pozitif ortalama o derecenin referansından daha tiz, negatif ortalama daha pest kullanımı gösterir. Son sütun referansa bir Hc uzaklık içinde kalan olayları sayar.
+en-US	report.hicaz.scatterNotes	Each point represents an observed pitch event. The zero line is the theoretical centre of each degree. The two thinner lines mark one Hc above and below it.
+tr-TR	report.hicaz.scatterNotes	Her nokta bir perde olayını temsil eder. Sıfır çizgisi her derecenin kendi kuramsal merkezidir. İki ince çizgi bu merkezin bir Hc üstünü ve altını işaretler.
+en-US	report.hicaz.noDirectNotes	There are no accepted direct transitions for this direction.
+tr-TR	report.hicaz.noDirectNotes	Bu yönde ana istatistiğe giren doğrudan geçiş bulunmadı.
+en-US	report.hicaz.directNotes	The mean for {0} accepted direct transitions is {1}, compared with the 12 Hc AEU reference.
+tr-TR	report.hicaz.directNotes	Ana istatistiğe giren {0} doğrudan geçişin ortalaması {1}. AEU karşılaştırma değeri 12 Hc.
+en-US	report.hicaz.noOrderedData	{0} has no accepted ordered four-degree sequence.
+tr-TR	report.hicaz.noOrderedData	{0} için geçerli sıralı dörtlü bulunmadı.
+en-US	report.hicaz.sequenceFinding	{0} measures {1} Hc in {2} ordered sequences. The AEU reference is {3} Hc and the difference is {4} Hc.
+tr-TR	report.hicaz.sequenceFinding	{0} için {2} sıralı dörtlüde ortalama {1} Hc ölçüldü. AEU referansı {3} Hc ve fark {4} Hc.
+en-US	report.hicaz.chartReadout	The patterned light bars show the AEU reference. The medium bars show general values and the darker bars show ordered measurements. Bar length represents width in Hc.
+tr-TR	report.hicaz.chartReadout	Açık taralı çubuklar AEU referansını, orta tondakiler genel değerleri ve daha koyu olanlar sıralı ölçümleri gösterir. Çubuk uzunluğu Hc cinsinden aralık genişliğidir.
+en-US	report.hicaz.maxNarrowing	The greatest narrowing is {0}, by {1} Hc.
+tr-TR	report.hicaz.maxNarrowing	En büyük daralma {0} için {1} Hc.
+en-US	report.hicaz.maxWidening	The greatest widening is {0}, by {1} Hc.
+tr-TR	report.hicaz.maxWidening	En büyük genişleme {0} için {1} Hc.
+en-US	report.hicaz.profileChartNotes	Squares and dashed lines show AEU reference values. Circles and solid lines show measured means. Each label gives the value in Hc. The left panel shows degree positions from the confirmed frequency. The right panel shows adjacent interval widths. The measured line breaks where no accepted measurement exists.
+tr-TR	report.hicaz.profileChartNotes	Kareler ve kesikli çizgiler AEU referansını, daireler ve düz çizgiler ölçülen ortalamayı gösterir. Her etikette Hc değeri yazılıdır. Sol panel onaylanan frekansa göre derece konumlarını, sağ panel komşu aralık genişliklerini verir. Geçerli ölçüm olmadığı yerde ortalama çizgisi kesilir.
+en-US	report.hicaz.profileTableNotes	Interval {0} averages {1} Hc from {2} measurements, with a reference of {3} Hc.
+tr-TR	report.hicaz.profileTableNotes	{0} aralığının {2} ölçümdeki ortalaması {1} Hc, referansı {3} Hc.
+en-US	report.hicaz.phraseTableNotes	Of {0} paths, {1} enter the primary statistics. The audit rows record why the remaining paths were set aside.
+tr-TR	report.hicaz.phraseTableNotes	{0} derece yolunun {1} tanesi ana istatistiğe girer. Diğer yolların dışarıda bırakılma gerekçeleri denetim satırlarında yazılıdır.
+en-US	report.hicaz.directTableNotes	Each row links a measured middle interval to its source phrase and shows its width relative to the 12 Hc reference.
+tr-TR	report.hicaz.directTableNotes	Her satır ölçülen 2↔3 aralığını kaynak cümlesiyle eşleştirir ve 12 Hc referansına göre genişliğini gösterir.
+en-US	report.hicaz.endpointTableNotes	The two time ranges show the source events used for the interval. The status marks whether the transition contributes to the general means.
+tr-TR	report.hicaz.endpointTableNotes	İki zaman aralığı ölçümde kullanılan perde olaylarını gösterir. Durum sütunu geçişin genel ortalamaya katılıp katılmadığını belirtir.
+en-US	report.hicaz.eventTableNotes	The table contains {0} degree events. Its time ranges and frequencies allow individual measurements to be checked against the recording.
+tr-TR	report.hicaz.eventTableNotes	Tabloda {0} perde olayı var. Zaman aralıkları ve frekanslar, tek tek ölçümlerin ses kaydından kontrol edilmesini sağlar.
+en-US	report.hicaz.octaveTableNotes	Each flagged row shows competing periodicity scores and keeps the reported frequency for review.
+tr-TR	report.hicaz.octaveTableNotes	İşaretlenen satırlar alternatif periyodisite puanlarını gösterir. Ölçülen frekans denetim için korunur.
+en-US	report.hicaz.partialPathDefinition	The Other degree paths group includes short paths and paths that skip a degree. Interval averages use observed adjacent transitions that meet the analysis criteria.
+tr-TR	report.hicaz.partialPathDefinition	Sırasız Dörtlü grubu, dört dereceyi sırayla tamamlamayan kısa dizileri ve derece atlayan yolları kapsar. Aralık ortalamalarına ölçüm ölçütlerini karşılayan komşu geçişler girer.

@@ -17,7 +17,9 @@ public record HicazDegreeEvent(
         double deviationCent,
         double confidence,
         boolean included,
-        String auditReason
+        String auditReason,
+        double stabilityCent,
+        RegisterEvidence registerEvidence
 ) {
     public HicazDegreeEvent {
         if (index < 1) throw new IllegalArgumentException("index must be positive");
@@ -31,6 +33,13 @@ public record HicazDegreeEvent(
         }
         confidence = Math.max(0.0, Math.min(1.0, confidence));
         auditReason = Objects.requireNonNullElse(auditReason, "");
+    }
+
+    public record RegisterEvidence(double half, double observed, double twice) {
+        public boolean suspected() {
+            return (half >= .70 && (!Double.isFinite(observed) || half > observed + .12))
+                    || (twice >= .85 && (!Double.isFinite(observed) || twice >= observed - .03));
+        }
     }
 
     public double theoreticalRelativeCent() { return degree.theoreticalCent(); }

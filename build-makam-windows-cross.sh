@@ -19,11 +19,11 @@ JRE_ARCHIVE="$DEPS_DIR/$JRE_FILE"
 JRE_URL="https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/$JRE_FILE"
 JRE_CHECKSUM="2332c0b4cff6bed722da3567c91d5e47568bcba863fa4945d0a8d6fc76158628"
 
-FFMPEG_VERSION="n9.0.2-57-gd838f9f9ae"
-FFMPEG_FILE="ffmpeg-$FFMPEG_VERSION-win64-lgpl-shared-9.0.zip"
+FFMPEG_VERSION="n9.1-7-gb19b76de55"
+FFMPEG_FILE="ffmpeg-$FFMPEG_VERSION-win64-lgpl-shared-9.1.zip"
 FFMPEG_ARCHIVE="$DEPS_DIR/$FFMPEG_FILE"
-FFMPEG_URL="https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-13-12-43/$FFMPEG_FILE"
-FFMPEG_CHECKSUM="1604210cff6b8814ad3e925719234acdd465226c20f49b7f7a54847292e88181"
+FFMPEG_URL="https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/$FFMPEG_FILE"
+FFMPEG_CHECKSUM="6a8af335105d39a89a4314b03d913e5e2d37a54301ba3c88e9d4a02b04fdced7"
 
 ZIG_VERSION="0.17.0"
 case "$(uname -m)" in

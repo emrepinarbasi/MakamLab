@@ -66,8 +66,10 @@ final class TonicSelectionEstimator {
 
         double finalCent = median(inliers.stream().mapToDouble(Evidence::cent).sorted().toArray());
         double confidence = inliers.stream().mapToDouble(Evidence::confidence).average().orElse(0.0);
+        double inlierMad = median(inliers.stream().mapToDouble(value -> Math.abs(value.cent() - finalCent))
+                .sorted().toArray());
         return new Estimate(PitchTracker.centToHertz(finalCent), finalCent,
-                confidence, inliers.size(), auditFallback);
+                confidence, inliers.size(), auditFallback, inlierMad);
     }
 
     private static double median(double[] values) {
@@ -78,7 +80,7 @@ final class TonicSelectionEstimator {
     }
 
     record Estimate(double hertz, double absoluteCent, double confidence,
-                    int count, boolean auditFallback) { }
+                    int count, boolean auditFallback, double inlierMadCent) { }
 
     private record Evidence(double cent, double confidence) { }
 }

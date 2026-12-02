@@ -14,7 +14,7 @@ glissando analizi, ses dosyası okuma ve DOCX raporlama bileşenlerini kapsar.
 | MakamLab V1.1 | GPL-3.0-or-later |
 | MakamBox v1.0 kuram ve referans verileri | GPL-3.0-or-later |
 | JLayer 1.0.1 | LGPL-2.1 |
-| FFmpeg 9.0.2 Windows ses dönüştürme bileşeni | LGPL-2.1-or-later |
+| FFmpeg 9.1 Windows ses dönüştürme bileşeni | LGPL-2.1-or-later |
 | Apache POI / POI OOXML 6.0.0 | Apache-2.0 |
 | Apache XMLBeans 5.4.1 | Apache-2.0 |
 | Apache Log4j API / Core 2.26.1 | Apache-2.0 |
@@ -37,7 +37,7 @@ Kaynak: https://github.com/miracatici/MakamBox
 MP3 dosyalarını PCM/WAV verisine dönüştürmek için kullanılır ve
 LGPL-2.1 altında dağıtılır.
 
-## FFmpeg 9.0.2
+## FFmpeg 9.1
 
 Windows paketinde M4A/AAC ve Java Sound tarafından doğrudan açılamayan ses
 dosyalarını PCM/WAV çalışma kopyasına dönüştürmek için değiştirilmemiş FFmpeg
