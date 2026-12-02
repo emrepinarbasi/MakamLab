@@ -5,6 +5,7 @@ import com.makambox.studio.i18n.LocalizationService;
 
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
+import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 import javax.swing.text.View;
@@ -12,6 +13,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Graphics2D;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Method;
 import java.util.List;
@@ -50,12 +52,14 @@ public final class AllLocaleButtonFitRegressionTest {
                         showHome.invoke(frame);
                         layout(frame);
                         assertWindow(frame, language.tag(), "home");
+                        assertModuleBadge(frame, language.tag(), "home");
                         for (String moduleName : MODULES) {
                             AbstractButton module = (AbstractButton) findNamed(frame, moduleName);
                             if (module == null) throw new AssertionError("Missing module " + moduleName);
                             module.doClick();
                             layout(frame);
                             assertWindow(frame, language.tag(), moduleName);
+                            assertModuleBadge(frame, language.tag(), moduleName);
                             if ("makam-home-single_pitch".equals(moduleName)) {
                                 JComboBox<?> mode = (JComboBox<?>) findNamed(frame,
                                         "makam-analysis-mode");
@@ -93,6 +97,34 @@ public final class AllLocaleButtonFitRegressionTest {
         frame.validate();
         frame.getContentPane().doLayout();
         frame.validate();
+    }
+
+    private static void assertModuleBadge(MakamFrame frame, String locale, String view) {
+        Container badge = (Container) findNamed(frame, "makam-active-module-badge");
+        if (badge == null || badge.isShowing() == "home".equals(view)) {
+            throw new AssertionError(locale + "/" + view + " wrong module badge visibility");
+        }
+        if (!badge.isShowing()) return;
+        Rectangle brandBounds = new Rectangle(badge.getParent().getSize());
+        if (badge.getWidth() < badge.getPreferredSize().width || !brandBounds.contains(badge.getBounds())) {
+            throw new AssertionError(locale + "/" + view + " module badge clipped: " + badge.getBounds()
+                    + " in " + brandBounds);
+        }
+        JLabel icon = (JLabel) badge.getComponent(0);
+        JLabel label = (JLabel) badge.getComponent(badge.getComponentCount() - 1);
+        String caption = label.getText();
+        assertResolved(caption, locale, view);
+        if (icon.getIcon() == null || icon.getWidth() < icon.getIcon().getIconWidth()
+                || icon.getHeight() < icon.getIcon().getIconHeight()
+                || caption == null || caption.isBlank()
+                || label.getWidth() < label.getPreferredSize().width
+                || !frame.getTitle().endsWith(" — " + caption)) {
+            throw new AssertionError(locale + "/" + view + " module icon or title missing or clipped");
+        }
+        Rectangle badgeBounds = new Rectangle(badge.getSize());
+        if (!badgeBounds.contains(icon.getBounds()) || !badgeBounds.contains(label.getBounds())) {
+            throw new AssertionError(locale + "/" + view + " module title or icon outside badge");
+        }
     }
 
     private static void assertWindow(Container root, String locale, String view) {

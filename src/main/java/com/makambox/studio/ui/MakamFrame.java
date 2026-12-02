@@ -76,7 +76,6 @@ import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Frame;
 import java.awt.Font;
 import java.awt.Graphics;
@@ -169,7 +168,7 @@ public final class MakamFrame extends JFrame {
     private final JPanel headerActions = new JPanel(headerActionsLayout);
     private final JPanel headerWorkActions = new JPanel(new AdaptiveButtonRowLayout(8));
     private final JPanel headerHomeUtilities = new JPanel(new AdaptiveButtonRowLayout(8));
-    private final JPanel activeModuleBadge = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+    private final JPanel activeModuleBadge = new JPanel();
     private final JLabel activeModuleIcon = new JLabel();
     private final JLabel activeModuleLabel = new JLabel();
     private final JButton homeButton = button(localized("action.home", "‹ Ana menü"));
@@ -449,22 +448,20 @@ public final class MakamFrame extends JFrame {
                 BorderFactory.createEmptyBorder(4, 8, 4, 8)));
         JComponent title = new MakamWordmark();
 
-        JPanel brand = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        JPanel brand = new JPanel();
+        brand.setLayout(new BoxLayout(brand, BoxLayout.LINE_AXIS));
         brand.setOpaque(false);
-        // Reserve the complete brand/badge strip even while the badge is
-        // hidden on the landing page. Otherwise GridBagLayout can cache the
-        // short home-page minimum and later clip the active module outside the
-        // brand panel when entering a workspace.
-        brand.setMinimumSize(new Dimension(285, 48));
-        brand.setPreferredSize(new Dimension(285, 48));
+        brand.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
         JLabel icon = new JLabel(loadHeaderIcon(44));
         icon.setName("makam-header-icon");
         icon.setPreferredSize(new Dimension(44, 44));
         icon.setMinimumSize(new Dimension(44, 44));
         icon.setToolTipText("MakamLab");
         brand.add(icon);
+        brand.add(Box.createHorizontalStrut(4));
         brand.add(title);
         activeModuleBadge.setName("makam-active-module-badge");
+        activeModuleBadge.setLayout(new BoxLayout(activeModuleBadge, BoxLayout.LINE_AXIS));
         activeModuleBadge.setOpaque(false);
         activeModuleBadge.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 1, 0, 0, BORDER),
@@ -473,6 +470,7 @@ public final class MakamFrame extends JFrame {
         activeModuleLabel.setForeground(INK);
         activeModuleLabel.setFont(activeModuleLabel.getFont().deriveFont(Font.BOLD, 10f));
         activeModuleBadge.add(activeModuleIcon);
+        activeModuleBadge.add(Box.createHorizontalStrut(4));
         activeModuleBadge.add(activeModuleLabel);
         activeModuleBadge.setVisible(false);
         brand.add(activeModuleBadge);

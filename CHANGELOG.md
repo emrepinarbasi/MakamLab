@@ -3,6 +3,11 @@
 All notable changes are documented here. MakamLab follows semantic versioning
 for public releases.
 
+## [1.1.8] — 2026-12-03
+
+- Keep the active module icon and name next to the logo in all four analysis
+  workspaces, including long Turkish and English labels.
+
 ## [1.1.3] — 2026-11-26
 
 - Corrected octave handling in open-interval analysis. Contacts in different
