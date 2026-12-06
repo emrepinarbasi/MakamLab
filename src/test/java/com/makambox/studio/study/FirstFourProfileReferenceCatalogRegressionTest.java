@@ -42,7 +42,7 @@ public final class FirstFourProfileReferenceCatalogRegressionTest {
                 "the public ordered name inventory must match the derived references");
         check(FirstFourProfileReferenceCatalog.coreDisplayNames().equals(CORE_NAMES),
                 "the immutable core inventory must contain exactly the requested five profiles");
-        check(FirstFourProfileReferenceCatalog.optionalDisplayNames().equals(
+        check(FirstFourProfileReferenceCatalog.optionalDisplayNames().subList(0, 8).equals(
                         EXPECTED_NAMES.subList(CORE_NAMES.size(), EXPECTED_NAMES.size())),
                 "the other eight profiles must remain available as the optional inventory");
 
@@ -93,9 +93,11 @@ public final class FirstFourProfileReferenceCatalogRegressionTest {
         MakamProfileComparison allEvidence = new MakamProfileComparator().compare(
                 List.of(), 220.0, "Ussak", MakamProfileComparator.DEFAULT_REFERENCE_SYSTEM,
                 FirstFourProfileSelection.allProfiles());
+        List<String> allNames = new java.util.ArrayList<>(EXPECTED_NAMES);
+        allNames.addAll(FirstFourProfileReferenceCatalog.ekmelilyDisplayNames());
         check(allEvidence.candidates().stream().map(
-                        MakamProfileComparison.Candidate::makamName).toList().equals(EXPECTED_NAMES),
-                "an explicit all-profile audit must preserve all thirteen catalogue entries");
+                        MakamProfileComparison.Candidate::makamName).toList().equals(allNames),
+                "an explicit all-profile audit must preserve the legacy and Ekmelily entries");
 
         System.out.println("FIRST_FOUR_PROFILE_REFERENCE_CATALOG_OK");
     }

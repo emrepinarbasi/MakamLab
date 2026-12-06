@@ -28,6 +28,7 @@ import com.makambox.studio.study.UssakSegahDirectionalStudyResult;
 import com.makambox.studio.study.UssakSegahEvent;
 import com.makambox.studio.study.UssakSegahUsageClass;
 import com.makambox.studio.theory.TheoryCatalog;
+import com.makambox.studio.theory.ReferenceSystem;
 
 import javax.swing.JOptionPane;
 import java.awt.Desktop;
@@ -47,7 +48,7 @@ import java.util.Set;
 
 /** Connects the guided Makam workspace to the editable academic DOCX report. */
 public final class MakamDocxReportHandler implements MakamWordReportHandler {
-    private static final String APP_VERSION = "MakamLab 1.1.8";
+    private static final String APP_VERSION = "MakamLab 1.1.9";
     private static final String ENGINE_VERSION = "YIN / 53-Hc 1.0";
     private final SinglePitchStudyService service = new SinglePitchStudyService();
     private final PitchIntervalStudyService intervalService = new PitchIntervalStudyService();
@@ -63,7 +64,7 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
         String selectionName = switch (context.analysisMode()) {
             case BETWEEN_PITCHES -> context.lowerBoundary() + "-"
                     + context.upperBoundary();
-            case USSAK_SEGAH_DIRECTIONAL -> "Segâh";
+            case USSAK_SEGAH_DIRECTIONAL -> context.theory().directionalTarget(context.makam()).toString();
             case HICAZ_AUGMENTED_INTERVAL -> "Artik-Aralik";
             case GLISSANDO_ANALYSIS -> context.glissandoStudy() == null
                     ? "F0-F0" : context.glissandoStudy().request().lowerPitchName()
@@ -82,24 +83,24 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
             path = path.resolveSibling(path.getFileName() + ".docx");
         }
 
+        writeReport(context, path);
+        showLocalizedMessage(owner,
+                t("report.createdMessage", "Detailed Word report created:\n{0}",
+                        "Ayrıntılı Word raporu oluşturuldu:\n{0}", path),
+                t("report.readyTitle", "MakamLab report is ready", "MakamLab raporu hazır"),
+                JOptionPane.INFORMATION_MESSAGE);
+        openSavedReport(path);
+    }
+
+    void writeReport(MakamStudyContext context, Path path) throws Exception {
         if (context.analysisMode() == MakamAnalysisMode.HICAZ_AUGMENTED_INTERVAL
                 || context.analysisMode() == MakamAnalysisMode.GLISSANDO_ANALYSIS) {
             exportSpecialized(context, path);
-            showLocalizedMessage(owner,
-                    t("report.createdMessage", "Detailed Word report created:\n{0}",
-                            "Ayrıntılı Word raporu oluşturuldu:\n{0}", path),
-                    t("report.readyTitle", "MakamLab report is ready", "MakamLab raporu hazır"),
-                    JOptionPane.INFORMATION_MESSAGE);
-            openSavedReport(path);
             return;
         }
 
-        TheoryCatalog theory = TheoryCatalog.loadDefault();
-        TheoryCatalog.Makam makam = theory.makams().stream()
-                .filter(value -> value.name().equalsIgnoreCase(context.makam().name()))
-                .findFirst().orElseThrow(() -> new IllegalArgumentException(t("report.error.makamNotFound",
-                        "The makam was not found in the theory catalogue",
-                        "Makam kuram kataloğunda bulunamadı")));
+        TheoryCatalog theory = context.theory();
+        TheoryCatalog.Makam makam = context.makam();
         TonicSelection tonic = tonicSelection(context);
         AcademicStudyDocument document;
         if (context.analysisMode() == MakamAnalysisMode.BETWEEN_PITCHES) {
@@ -112,30 +113,31 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
                     context.audio(), context.frames(), theory, makam,
                     theory.note(context.lowerBoundary().key()), theory.note(context.upperBoundary().key()),
                     tonic, context.report().config(), APP_VERSION,
-                    MakamProfileComparator.DEFAULT_REFERENCE_SYSTEM,
+                    theory.system().id(),
                     context.firstFourProfileSelection());
             PitchIntervalStudyResult study = intervalService.analyze(request);
             document = adaptInterval(context, study, theory, makam,
                     firstFourDirectionalAnalyzer.compare(study.allCanonicalEvents(),
                             study.profileComparison()));
         } else if (context.analysisMode() == MakamAnalysisMode.USSAK_SEGAH_DIRECTIONAL) {
-            TheoryCatalog.Note target = theory.note("segah");
+            TheoryCatalog.Note target = theory.directionalTarget(makam);
             SinglePitchStudyRequest request = new SinglePitchStudyRequest(
                     context.audio(), context.frames(), theory, makam, target, tonic,
-                    context.report().config(), APP_VERSION, MakamProfileComparator.DEFAULT_REFERENCE_SYSTEM,
+                    context.report().config(), APP_VERSION, theory.system().id(),
                     context.firstFourProfileSelection());
             SinglePitchStudyResult baseStudy = service.analyze(request);
             UssakSegahDirectionalStudyResult directional = context.directionalSegahStudy();
             if (directional == null) {
                 directional = directionalAnalyzer.analyze(context.frames(), context.allPitchEvents(),
-                        context.report().config(), theory, makam, tonic.hertz());
+                        context.report().config(), theory, makam, tonic.hertz(),
+                        directionalBoundary(context, true), directionalBoundary(context, false));
             }
             document = adaptDirectional(context, baseStudy, directional, theory, makam);
         } else {
             TheoryCatalog.Note target = theory.note(context.target().key());
             SinglePitchStudyRequest request = new SinglePitchStudyRequest(
                     context.audio(), context.frames(), theory, makam, target, tonic,
-                    context.report().config(), APP_VERSION, MakamProfileComparator.DEFAULT_REFERENCE_SYSTEM,
+                    context.report().config(), APP_VERSION, theory.system().id(),
                     context.firstFourProfileSelection());
             SinglePitchStudyResult study = service.analyze(request);
             document = adapt(context, study, theory, makam,
@@ -143,12 +145,6 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
                             study.profileComparison()));
         }
         exporter.export(document, path);
-        showLocalizedMessage(owner,
-                t("report.createdMessage", "Detailed Word report created:\n{0}",
-                        "Ayrıntılı Word raporu oluşturuldu:\n{0}", path),
-                t("report.readyTitle", "MakamLab report is ready", "MakamLab raporu hazır"),
-                JOptionPane.INFORMATION_MESSAGE);
-        openSavedReport(path);
     }
 
     private void exportSpecialized(MakamStudyContext context, Path path) throws Exception {
@@ -167,8 +163,8 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
         SpecializedAnalysisMetadata metadata = new SpecializedAnalysisMetadata(
                 context.audio().name(), context.sourcePath(), context.audio().durationSeconds(),
                 context.audio().sampleRate(), context.audio().channelDescription(),
-                context.makam().toString(), TheoryCatalog.loadDefault().tonicFor(context.makam()).toString(),
-                context.tonicHertz(), context.tonicMethod(), APP_VERSION, evidence);
+                context.makam().toString(), context.theory().tonicFor(context.makam()).toString(),
+                context.tonicHertz(), context.tonicMethod(), APP_VERSION, evidence, context.theory().system());
         if (context.analysisMode() == MakamAnalysisMode.HICAZ_AUGMENTED_INTERVAL) {
             if (context.hicazStudy() == null) {
                 throw new IllegalArgumentException(t("report.error.hicazNotComplete",
@@ -186,6 +182,18 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
         specializedExporter.exportGlissando(metadata, context.glissandoStudy(), path);
     }
 
+    private static String referenceLabel(TheoryCatalog theory) {
+        return (theory.system() == ReferenceSystem.AEU ? theory.system().id() : theory.system().toString())
+                + " / 53-Hc";
+    }
+
+    private static TheoryCatalog.Note directionalBoundary(MakamStudyContext context, boolean lower) {
+        if (context.theory().system() == ReferenceSystem.AEU) {
+            return context.theory().note(lower ? "dugah" : "buselik");
+        }
+        return lower ? context.directionalLower() : context.directionalUpper();
+    }
+
     private static AcademicStudyDocument adaptDirectional(
             MakamStudyContext context,
             SinglePitchStudyResult base,
@@ -197,8 +205,10 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
         List<AcademicStudyDocument.DirectionalContext> directionalContexts =
                 directional.events().stream().map(MakamDocxReportHandler::directionalContext).toList();
         TonicSelection tonic = base.tonicSelection();
-        TheoryCatalog.Note dugah = theory.note("dugah");
-        TheoryCatalog.Note buselik = theory.note("buselik");
+        boolean aeu = theory.system() == ReferenceSystem.AEU;
+        String targetName = theory.directionalTarget(makam).toString();
+        TheoryCatalog.Note dugah = directionalBoundary(context, true);
+        TheoryCatalog.Note buselik = directionalBoundary(context, false);
         double dugahCent = theory.relativeCent(makam, dugah);
         double buselikCent = theory.relativeCent(makam, buselik);
         double dugahHz = tonic.hertz() * Math.pow(2.0, dugahCent / 1200.0);
@@ -206,14 +216,14 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
         List<AcademicStudyDocument.TheoryPitch> pitchCenters =
                 theoryPitches(theory, makam, tonic.hertz());
         List<AcademicStudyDocument.TheoryPitch> expected = List.of(
-                new AcademicStudyDocument.TheoryPitch("Segâh",
+                new AcademicStudyDocument.TheoryPitch(targetName,
                         directional.theoreticalSegahCent(), directional.theoreticalSegahHc(),
                         directional.theoreticalSegahHertz()));
         AcademicStudyDocument.Theory documentTheory = new AcademicStudyDocument.Theory(
-                base.makamName(), base.tonicNote(), "Segâh",
+                base.makamName(), base.tonicNote(), targetName,
                 tonic.hertz(), directional.theoreticalSegahCent(),
                 directional.theoreticalSegahHc(), directional.theoreticalSegahHertz(),
-                base.profileComparison().referenceSystem() + " / 53-Hc",
+                referenceLabel(theory),
                 t("report.analysisType.directionalSegah",
                         "Ascending–descending Segâh analysis", "İnici-Çıkıcı Segâh analizi"),
                 dugah.toString(), dugahCent, dugahCent / AnalysisConfig.COMMA_CENT, dugahHz,
@@ -260,7 +270,10 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
                         tonic.robustSpreadCent(), tonic.voicedFrameCount(), tonic.userConfirmed(),
                         context.tonicMethod()),
                 events, tonicTrace(context.frames(), tonic), profileRows(base.profileComparison()),
-                method, limitations, ZonedDateTime.now(), directionalContexts);
+                aeu ? method : List.of(t("report.directional.systemMethod",
+                        "The second stored pitch position of the selected profile is the reference. Candidates are sought strictly within the selected boundaries. Directions use the tonic and the next two profile positions as anchors.",
+                        "Seçili profilin ikinci kayıtlı perde konumu referanstır. Adaylar seçilen sınırların kesin olarak içinde aranır. Yönler, karar sesi ve profildeki sonraki iki perde konumu kullanılarak belirlenir.")),
+                aeu ? limitations : limitations.subList(1, limitations.size()), ZonedDateTime.now(), directionalContexts);
     }
 
     private static AcademicStudyDocument.Event directionalEvent(UssakSegahEvent value) {
@@ -271,7 +284,7 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
             case DIRECT_HOLD -> "Segâh kalışı";
             case OTHER -> "Belirsiz/diğer";
         };
-        return new AcademicStudyDocument.Event(value.index(), "Segâh",
+        return new AcademicStudyDocument.Event(value.index(), measurement.noteName(),
                 measurement.startSeconds(), measurement.endSeconds(),
                 measurement.observedHertz(), measurement.observedRelativeCent(),
                 measurement.theoreticalRelativeCent(), measurement.deviationCent(),
@@ -352,7 +365,7 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
                 new AcademicStudyDocument.Theory(study.makamName(), study.tonicNote(),
                         study.targetNoteName(), study.tonicSelection().hertz(),
                         study.theoreticalTargetCent(), study.theoreticalTargetHc(),
-                        study.theoreticalTargetHertz(), study.profileComparison().referenceSystem() + " / 53-Hc",
+                        study.theoreticalTargetHertz(), referenceLabel(theory),
                         theoryPitches(theory, makam, study.tonicSelection().hertz())),
                 new AcademicStudyDocument.TonicEvidence(tonic.source().label(), tonic.hertz(),
                         tonic.startSeconds(), tonic.endSeconds(), tonic.confidence(),
@@ -364,7 +377,11 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
                         "F0 kestirimi 40 ms uzunluğundaki analiz pencereleri ve yaklaşık 20 ms'lik adımlarla gerçekleştirilmiştir."),
                 t("report.method.workingCopy", "The recording was analyzed from an anti-alias-filtered 22.05 kHz working copy.",
                         "Ses kaydı, anti-alias süzgeç uygulanarak 22,05 kHz örnekleme hızında hazırlanan çalışma kopyası üzerinden çözümlenmiştir."),
-                t("report.method.canonicalAssignment", "Canonical pitch events were assigned to mutually exclusive 53-Hc theoretical centres.",
+                theory.system() != ReferenceSystem.AEU
+                        ? t("report.method.selectedSystemAssignment",
+                                "Canonical pitch events use mutually exclusive centres from the selected reference profile.",
+                                "Kanonik perde olayları seçili referans profilinin birbirini dışlayan perde merkezlerine atanmıştır.")
+                        : t("report.method.canonicalAssignment", "Canonical pitch events were assigned to mutually exclusive 53-Hc theoretical centres.",
                         "Kanonik perde olayları, 53-Hc kuram merkezlerine karşılıklı dışlayan biçimde atanmıştır."),
                 t("report.method.robustMedian", "To reduce transition effects, each event's representative value was computed from the robust median of its middle body; entry, settled and exit values are also reported.",
                         "Her olayın temsilî değeri, geçiş etkisini azaltmak amacıyla olay gövdesinin orta bölümündeki sağlam medyan üzerinden hesaplanmış; giriş, yerleşik ve çıkış değerleri ayrıca raporlanmıştır."),
@@ -396,15 +413,22 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
                 "{0}–{1} arası (sınırlar hariç)", study.lowerBoundaryName(), study.upperBoundaryName());
         List<AcademicStudyDocument.TheoryPitch> pitchCenters =
                 theoryPitches(theory, makam, study.tonicSelection().hertz());
-        List<AcademicStudyDocument.TheoryPitch> expectedReferences = expectedReferencePitches(
-                study.profileComparison(), study.lowerBoundaryCent(), study.upperBoundaryCent(),
-                pitchCenters, study.tonicSelection().hertz());
+        List<AcademicStudyDocument.TheoryPitch> expectedReferences = theory.system() == ReferenceSystem.AEU
+                ? expectedReferencePitches(study.profileComparison(), study.lowerBoundaryCent(),
+                        study.upperBoundaryCent(), pitchCenters, study.tonicSelection().hertz())
+                : pitchCenters.stream()
+                        .filter(value -> value.relativeCent() > study.lowerBoundaryCent() + 1e-6
+                                && value.relativeCent() < study.upperBoundaryCent() - 1e-6).toList();
         List<String> method = List.of(
                 t("report.method.intervalOpen", "The study set is defined by the open-interval condition lower boundary < observed F0 < upper boundary.",
                         "İnceleme kümesi, alt sınır < gözlenen F0 < üst sınır biçimindeki açık aralık koşuluyla tanımlanmıştır."),
                 t("report.method.boundariesExcluded", "Events assigned to the lower and upper boundary pitches are excluded regardless of performance deviation.",
                         "Alt ve üst sınır perdelerine atanan olaylar, icra sapmalarından bağımsız olarak araştırma dışında bırakılmıştır."),
-                t("report.method.nearest53Hc", "For each event in the open interval, the nearest canonical 53-Hc pitch centre is determined and its signed C/Hc distance is calculated.",
+                theory.system() != ReferenceSystem.AEU
+                        ? t("report.method.nearestSelectedReference",
+                                "The nearest centre in the selected reference profile is determined for each event, and its signed deviation is reported in C and Hc.",
+                                "Her olay için seçili referans profilindeki en yakın perde merkezi belirlenir ve imzalı sapma C ve Hc cinsinden raporlanır.")
+                        : t("report.method.nearest53Hc", "For each event in the open interval, the nearest canonical 53-Hc pitch centre is determined and its signed C/Hc distance is calculated.",
                         "Açık aralıkta kalan her olay için en yakın kanonik 53-Hc perde merkezi belirlenmiş ve bu merkeze göre imzalı C/Hc uzaklığı hesaplanmıştır."),
                 t("report.method.unnamedIncluded", "Intermediate sonorities beyond the naming threshold are retained as Unnamed and reported with their distance to the nearest theoretical pitch.",
                         "Adlandırma eşiğini aşan ara seslendirmeler veri kaybını önlemek amacıyla dışlanmamış; en yakın kuramsal perdeye olan uzaklıklarıyla birlikte 'Adlandırılamayan' kategorisinde değerlendirilmiştir."),
@@ -434,7 +458,7 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
                 new AcademicStudyDocument.Theory(study.makamName(), study.tonicNote(),
                         intervalName, tonic.hertz(), midpointCent,
                         midpointCent / AnalysisConfig.COMMA_CENT, midpointHz,
-                        study.profileComparison().referenceSystem() + " / 53-Hc",
+                        referenceLabel(theory),
                         t("report.analysisType.interval", "Between-pitches analysis", "Perdeler arası analiz"),
                         study.lowerBoundaryName(), study.lowerBoundaryCent(),
                         study.lowerBoundaryHc(), study.lowerBoundaryHertz(),

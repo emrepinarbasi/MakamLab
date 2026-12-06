@@ -29,6 +29,7 @@ public final class MakamAboutDialog {
     private static final String[][] LICENSES = {
             {"MakamLab V1.1", "GPL-3.0-or-later"},
             {"MakamBox v1.0", "GPL-3.0-or-later"},
+            {"THM (Ekmelily) 17", "GPL-3.0-or-later"},
             {"JLayer 1.0.1", "LGPL-2.1"},
             {"FFmpeg 9.0.2 (Windows audio component)", "LGPL-2.1-or-later"},
             {"Apache POI / POI OOXML 6.0.0", "Apache-2.0"},
@@ -69,7 +70,7 @@ public final class MakamAboutDialog {
         title.setFont(title.getFont().deriveFont(Font.BOLD, 22f));
         identity.add(title);
         identity.add(centered(i18n.textOrDefault("about.version",
-                "Version {0} • {1}", "1.1.8", "2026")));
+                "Version {0} • {1}", "1.1.9", "2026")));
         identity.add(centered(i18n.textOrDefault("about.developer",
                 "Developed by {0}.", "Prof. Dr. Emre PINARBAŞI")));
         identity.add(centered(i18n.textOrDefault("about.makamboxAttribution",

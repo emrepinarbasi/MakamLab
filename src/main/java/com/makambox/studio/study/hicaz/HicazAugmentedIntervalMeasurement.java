@@ -36,8 +36,8 @@ public record HicazAugmentedIntervalMeasurement(
         auditReason = Objects.requireNonNullElse(auditReason, "");
     }
 
-    public double theoreticalIntervalCent() { return THEORETICAL_INTERVAL_CENT; }
-    public double theoreticalIntervalHc() { return THEORETICAL_INTERVAL_HC; }
+    public double theoreticalIntervalCent() { return thirdDegree.theoreticalRelativeCent() - secondDegree.theoreticalRelativeCent(); }
+    public double theoreticalIntervalHc() { return theoreticalIntervalCent() / AnalysisConfig.COMMA_CENT; }
     public double observedIntervalHc() { return observedIntervalCent / AnalysisConfig.COMMA_CENT; }
     public double deviationHc() { return deviationCent / AnalysisConfig.COMMA_CENT; }
     public double startSeconds() {

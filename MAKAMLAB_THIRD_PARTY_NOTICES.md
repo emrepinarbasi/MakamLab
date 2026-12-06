@@ -50,3 +50,5 @@ Apache-2.0 altındadır. curvesapi BSD-3-Clause; içindeki Apache Harmony
 macOS uygulamasıyla birlikte verilen OpenJDK/JetBrains Runtime 21,
 GPL-2.0 with Classpath Exception ve kendi paket içi yasal bildirimleri
 kapsamındadır.
+
+The THM (Ekmelily) 17 reference includes derived key-signature data from Thomas Richter’s Ekmelily (2025-01-04), with source note tables by Adam Good. License: GPL-3.0-or-later. The source and derived table are bundled under `theory/` in the application JAR. <https://github.com/tr-igem/ekmelily>

@@ -1,6 +1,7 @@
 package com.makambox.studio.study;
 
-import com.makambox.studio.legacy.TuningSystemCatalog;
+import com.makambox.studio.theory.ReferenceSystem;
+import com.makambox.studio.theory.TheoryCatalog;
 import com.makambox.studio.model.AnalysisConfig;
 import com.makambox.studio.model.AudioData;
 
@@ -37,11 +38,19 @@ public final class CadenceSimilarity {
 
     public static Result analyze(AudioData audio, List<StudyPitchEvent> events, double tonicHz,
                                  String selectedMakam, MakamProfileComparison comparison) {
-        var systems = new TuningSystemCatalog().loadBuiltIns();
+        var systems = ReferenceSystem.tuningSystems();
         var system = systems.get(comparison.referenceSystem());
         // Detect degrees in a fixed 53-Hc domain, independent of the profiles being scored.
-        double[] centers = systems.get(MakamProfileComparator.DEFAULT_REFERENCE_SYSTEM)
-                .intervalsFor(selectedMakam);
+        double[] centers = system.intervalsFor(selectedMakam);
+        if (centers == null && ReferenceSystem.EKMELILY.id().equals(system.name())) {
+            centers = ReferenceSystem.ekmelilyProfiles().entrySet().stream()
+                    .filter(entry -> entry.getValue().name().equalsIgnoreCase(selectedMakam))
+                    .map(entry -> system.intervalsFor(entry.getKey())).findFirst().orElse(null);
+        } else if (centers == null && !ReferenceSystem.AEU.id().equals(system.name())) {
+            centers = system.makamIntervals().keySet().stream()
+                    .filter(key -> TheoryCatalog.referenceMakamName(key).equalsIgnoreCase(selectedMakam))
+                    .map(system::intervalsFor).findFirst().orElse(null);
+        }
         if (centers == null || centers.length < 4) {
             return new Result(List.of(), List.of(), 0);
         }

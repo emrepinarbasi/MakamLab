@@ -3,6 +3,13 @@
 All notable changes are documented here. MakamLab follows semantic versioning
 for public releases.
 
+## [1.1.9] — 2026-12-07
+
+- Added reference-system selection on entry to all four analysis modules.
+- Added the five MakamBox reference systems and THM (Ekmelily) 17 alongside the default AEU reference.
+- Added ten optional Ekmelily profiles to first-four-pitch comparisons.
+- Applied the selected reference in analysis and Word output while preserving the existing report templates.
+
 ## [1.1.8] — 2026-12-03
 
 - Keep the active module icon and name next to the logo in all four analysis

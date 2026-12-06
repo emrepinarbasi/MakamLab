@@ -37,6 +37,7 @@ import com.makambox.studio.study.glissando.PitchPairGlissandoStudyResult;
 import com.makambox.studio.study.hicaz.HicazAugmentedIntervalAnalyzer;
 import com.makambox.studio.study.hicaz.HicazAugmentedIntervalStudyResult;
 import com.makambox.studio.theory.TheoryCatalog;
+import com.makambox.studio.theory.ReferenceSystem;
 
 import javax.swing.AbstractAction;
 import javax.swing.AbstractButton;
@@ -131,7 +132,9 @@ public final class MakamFrame extends JFrame {
     private static final String HOME_CARD = "HOME";
     private static final String WORKSPACE_CARD = "WORKSPACE";
 
-    private final TheoryCatalog theory = TheoryCatalog.loadDefault();
+    private TheoryCatalog theory = TheoryCatalog.loadDefault();
+    private Locale theoryLocale;
+    private boolean updatingTheoryControls;
     private final AudioLoader audioLoader = new AudioLoader();
     private final AudioPlayback playback = new AudioPlayback();
     private final LayeredAnalysisPanel evidencePanel = new LayeredAnalysisPanel();
@@ -321,13 +324,16 @@ public final class MakamFrame extends JFrame {
         // tonic used by this run.  A live preview value must never give the
         // DOCX exporter a different anchor from the analysed pitch events.
         double analyzedTonicHertz = report.config().tonicHz();
+        IntervalBounds directionalBounds = selectedDirectionalBounds();
         return new MakamStudyContext(sourcePath, audio, frames, report, allPitchEvents,
                 targetPitchEvents, selectedMakam(), selectedAnalysisMode(), selectedTarget(),
                 selectedLowerBoundary(), selectedUpperBoundary(), analyzedTonicHertz,
                 localized(tonicMethodKey, tonicMethodFallback),
                 tonicStartSeconds, tonicEndSeconds, tonicConfidence,
                 directionalSegahStudy, hicazStudy, glissandoStudy,
-                analysisProfileSelection);
+                analysisProfileSelection, theory,
+                directionalBounds == null ? null : directionalBounds.lower(),
+                directionalBounds == null ? null : directionalBounds.upper());
     }
 
     private void configureModels() {
@@ -353,7 +359,7 @@ public final class MakamFrame extends JFrame {
         }
         refreshTargetModel();
         makamBox.addActionListener(event -> {
-            if (resolvingMakamEntry) return;
+            if (resolvingMakamEntry || updatingTheoryControls) return;
             TheoryCatalog.Makam resolved = resolveMakam(makamBox.getSelectedItem());
             if (resolved == null) {
                 if (lastSelectedMakam != null) {
@@ -372,14 +378,17 @@ public final class MakamFrame extends JFrame {
             refreshTargetModel();
             invalidateTargetAnalysis();
             refreshTheoryText();
+            if (audio != null && Double.isFinite(confirmedTonicHertz)) refreshPreview(confirmedTonicHertz);
         });
         analysisModeBox.addActionListener(event -> {
+            if (updatingTheoryControls) return;
             refreshAnalysisModeControls();
             invalidateTargetAnalysis();
             refreshTheoryText();
             if (audio != null && Double.isFinite(confirmedTonicHertz)) refreshPreview(confirmedTonicHertz);
         });
         targetBox.addActionListener(event -> {
+            if (updatingTheoryControls) return;
             invalidateTargetAnalysis();
             refreshTheoryText();
         });
@@ -646,6 +655,7 @@ public final class MakamFrame extends JFrame {
             status.setText(i18n.textOrDefault(currentStatusKey, currentStatusFallback,
                     currentStatusArguments));
         }
+        refreshReferenceLabels();
         eventModel.fireTableStructureChanged();
         directionalEventModel.fireTableStructureChanged();
         configureDirectionalTableColumns();
@@ -792,9 +802,46 @@ public final class MakamFrame extends JFrame {
 
     private void showWorkspace(MakamAnalysisMode mode) {
         MakamAnalysisMode requested = mode == null ? MakamAnalysisMode.SINGLE_PITCH : mode;
-        configureWorkspaceAnalysisModes(requested);
+        String title = localized("theory.chooseSystem", "Ses sistemi seç");
+        var choices = new JComboBox<>(ReferenceSystem.values());
+        choices.setName("makam-reference-system-choice");
+        choices.setSelectedItem(theory.system());
+        choices.getAccessibleContext().setAccessibleName(title);
+        Object[] buttons = {localized("theory.openModule", "Analizi aç"),
+                localized("waveEditor.cancel", "İptal")};
+        if (JOptionPane.showOptionDialog(this, choices, title, JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.QUESTION_MESSAGE, null, buttons, buttons[0]) != 0) return;
+        openWorkspace(requested, (ReferenceSystem) choices.getSelectedItem());
+    }
+
+    private void openWorkspace(MakamAnalysisMode requested, ReferenceSystem system) {
+        if (activeWorker != null) return;
+        Locale locale = i18n.locale();
+        boolean newCatalog = theory.system() != system
+                || (system != ReferenceSystem.AEU && !locale.equals(theoryLocale));
+        updatingTheoryControls = true;
+        try {
+            if (newCatalog) {
+                String previous = lastSelectedMakam.name();
+                theory = TheoryCatalog.load(system, !"tr".equals(locale.getLanguage()));
+                theoryLocale = locale;
+                var profiles = theory.makams();
+                lastSelectedMakam = profiles.stream().filter(value -> value.name().equalsIgnoreCase(previous))
+                        .findFirst().orElse(profiles.getFirst());
+                var model = new DefaultComboBoxModel<>(profiles.toArray(TheoryCatalog.Makam[]::new));
+                model.setSelectedItem(lastSelectedMakam);
+                makamBox.setModel(model);
+                refreshTargetModel();
+            }
+            configureWorkspaceAnalysisModes(requested);
+        } finally {
+            updatingTheoryControls = false;
+        }
+        invalidateTargetAnalysis();
         updateActiveModuleBadge(requested);
-        if (mode == MakamAnalysisMode.USSAK_SEGAH_DIRECTIONAL) selectTargetKey("segah");
+        refreshReferenceLabels();
+        refreshTheoryText();
+        if (audio != null && Double.isFinite(confirmedTonicHertz)) refreshPreview(confirmedTonicHertz);
         refreshAnalysisModeControls();
         rootLayout.show(rootCards, WORKSPACE_CARD);
         headerActionsLayout.show(headerActions, WORKSPACE_CARD);
@@ -804,6 +851,19 @@ public final class MakamFrame extends JFrame {
         if (audio == null) setStatus("status.openAudio", "Ses dosyasını açarak başlayın");
         else setStatus("status.ready", "Hazır");
         updateButtons();
+    }
+
+    private void refreshReferenceLabels() {
+        if (makamField != null && makamField.getComponent(0) instanceof JLabel label) {
+            label.setText(theory.system() == ReferenceSystem.EKMELILY
+                    ? localized("field.ekmelilyProfile", "Dizi / Donanım") : localized("field.makam", "Makam"));
+        }
+        JLabel sustained = directionalSummaryHeadings.get("HOLD");
+        if (sustained != null && theory.system() != ReferenceSystem.AEU) {
+            sustained.setText(localized("report.sustain", "Kalış"));
+        } else if (sustained != null) {
+            sustained.setText(localized("report.sustained", "Segâh kalışı"));
+        }
     }
 
     private void updateActiveModuleBadge(MakamAnalysisMode mode) {
@@ -831,7 +891,9 @@ public final class MakamFrame extends JFrame {
         activeModuleIcon.setIcon(loadMenuIcon(iconName, 24));
         activeModuleLabel.setText(label);
         setTitle("MakamLab — " + label);
-        activeModuleBadge.setToolTipText(localized("module.active", "Etkin bölüm") + ": " + label);
+        activeModuleBadge.setToolTipText(localized("module.active", "Etkin bölüm") + ": " + label
+                + " • " + theory.system());
+        if (theory.system() != ReferenceSystem.AEU) setTitle("MakamLab — " + label + " • " + theory.system());
         activeModuleBadge.setVisible(true);
         if (activeModuleBadge.getParent() != null) activeModuleBadge.getParent().revalidate();
     }
@@ -860,7 +922,8 @@ public final class MakamFrame extends JFrame {
         }
         if (workspaceCards != null && sourceControlCard != null
                 && theoryControlCard != null && tonicControlCard != null) {
-            boolean tonicOnlyTheory = requested == MakamAnalysisMode.HICAZ_AUGMENTED_INTERVAL;
+            boolean tonicOnlyTheory = requested == MakamAnalysisMode.HICAZ_AUGMENTED_INTERVAL
+                    && theory.system() == ReferenceSystem.AEU;
             layoutWorkspaceCards(tonicOnlyTheory);
         }
     }
@@ -1442,7 +1505,7 @@ public final class MakamFrame extends JFrame {
         TheoryCatalog.Makam makam = selectedMakam();
         MakamAnalysisMode mode = selectedAnalysisMode();
         TheoryCatalog.Note target = mode == MakamAnalysisMode.USSAK_SEGAH_DIRECTIONAL
-                ? theory.note("segah") : selectedTarget();
+                ? (makam == null ? null : theory.directionalTarget(makam)) : selectedTarget();
         IntervalBounds interval = selectedIntervalBounds();
         IntervalBounds directionalInterval = selectedDirectionalBounds();
         GlissandoPair glissandoPair = selectedGlissandoPair();
@@ -1511,7 +1574,9 @@ public final class MakamFrame extends JFrame {
                                 directionalInterval.lower(), directionalInterval.upper()) : null;
                 HicazAugmentedIntervalStudyResult hicaz =
                         mode == MakamAnalysisMode.HICAZ_AUGMENTED_INTERVAL
-                                ? hicazAnalyzer.analyze(all, tonicForRun, audio) : null;
+                                ? (theory.system() == ReferenceSystem.AEU
+                                ? hicazAnalyzer.analyze(all, tonicForRun, audio)
+                                : hicazAnalyzer.analyze(all, tonicForRun, audio, referenceTetrachord(makam))) : null;
                 PitchPairGlissandoStudyResult glissando = null;
                 if (mode == MakamAnalysisMode.GLISSANDO_ANALYSIS) {
                     PitchPairGlissandoRequest request = PitchPairGlissandoRequest.academicDefaults(
@@ -1619,7 +1684,7 @@ public final class MakamFrame extends JFrame {
                     } else if (mode == MakamAnalysisMode.HICAZ_AUGMENTED_INTERVAL) {
                         double tonicAbsoluteCent = hertzToCent(tonicForRun);
                         evidencePanel.setExclusivePitchRange(tonicAbsoluteCent,
-                                tonicAbsoluteCent + 22.0 * HC_CENT);
+                                tonicAbsoluteCent + referenceTetrachord(makam).getLast());
                     } else if (mode == MakamAnalysisMode.GLISSANDO_ANALYSIS) {
                         double tonicAbsoluteCent = hertzToCent(tonicForRun);
                         evidencePanel.setExclusivePitchRange(
@@ -1694,7 +1759,7 @@ public final class MakamFrame extends JFrame {
             Object upperLabel = directionalInterval == null ? "—" : directionalInterval.upper();
             summary.setText(i18n.textOrDefault("result.summary.directional",
                     "{0} referansı: {3} Hc / {4} C / {5} Hz • {1} < F0 < {2} • {6} aday, {7} ana istatistikte",
-                    "Segâh", lowerLabel, upperLabel,
+                    theory.directionalTarget(selectedMakam()).toString(), lowerLabel, upperLabel,
                     i18n.formatSignedNumber(directionalSegahStudy == null ? 0.0
                             : directionalSegahStudy.theoreticalSegahHc(), 3, 3),
                     i18n.formatSignedNumber(directionalSegahStudy == null ? 0.0
@@ -1715,6 +1780,14 @@ public final class MakamFrame extends JFrame {
                     .filter(value -> value.direction()
                             == com.makambox.studio.study.hicaz.HicazPhraseDirection.DESCENDING)
                     .count();
+            if (theory.system() != ReferenceSystem.AEU) {
+                summary.setText(tetrachordDescription(selectedMakam()) + " • "
+                        + i18n.textOrDefault("result.reference.paths",
+                        "{0} ascending, {1} descending • {2} direct 2↔3 transitions",
+                        i18n.formatInteger(ascending), i18n.formatInteger(descending),
+                        i18n.formatInteger(directIncluded)));
+                return;
+            }
             summary.setText(i18n.textOrDefault("result.summary.augmented",
                     "{0} dörtlüsü 0–5–17–22 Hc • kuramsal artık aralık 12 Hc / {1} C "
                             + "• {2} çıkıcı, {3} inici cümle • {4} doğrudan 2↔3 ölçümü",
@@ -1891,7 +1964,7 @@ public final class MakamFrame extends JFrame {
         TheoryCatalog.Makam makam = selectedMakam();
         MakamAnalysisMode mode = selectedAnalysisMode();
         TheoryCatalog.Note target = mode == MakamAnalysisMode.USSAK_SEGAH_DIRECTIONAL
-                ? theory.note("segah") : selectedTarget();
+                ? (makam == null ? null : theory.directionalTarget(makam)) : selectedTarget();
         IntervalBounds interval = selectedIntervalBounds();
         IntervalBounds directionalInterval = selectedDirectionalBounds();
         GlissandoPair glissandoPair = selectedGlissandoPair();
@@ -1921,7 +1994,7 @@ public final class MakamFrame extends JFrame {
         } else if (mode == MakamAnalysisMode.HICAZ_AUGMENTED_INTERVAL) {
             double tonicAbsoluteCent = hertzToCent(tonic);
             evidencePanel.setExclusivePitchRange(tonicAbsoluteCent,
-                    tonicAbsoluteCent + 22.0 * HC_CENT);
+                    tonicAbsoluteCent + referenceTetrachord(makam).getLast());
         } else if (mode == MakamAnalysisMode.GLISSANDO_ANALYSIS) {
             double tonicAbsoluteCent = hertzToCent(tonic);
             evidencePanel.setExclusivePitchRange(tonicAbsoluteCent + glissandoPair.lowerCent(),
@@ -1941,6 +2014,10 @@ public final class MakamFrame extends JFrame {
             return;
         }
         if (selectedAnalysisMode() == MakamAnalysisMode.HICAZ_AUGMENTED_INTERVAL) {
+            if (theory.system() != ReferenceSystem.AEU) {
+                theoreticalTarget.setText(tetrachordDescription(makam));
+                return;
+            }
             theoreticalTarget.setText(i18n.textOrDefault("theory.augmented.reference",
                     "{0} dörtlüsü referansı: 0–5–17–22 Hc • artık aralık 2↔3",
                     "Hicaz"));
@@ -1972,7 +2049,7 @@ public final class MakamFrame extends JFrame {
                         "İki farklı sınır perdesi seçin"));
                 return;
             }
-            TheoryCatalog.Note segah = theory.note("segah");
+            TheoryCatalog.Note segah = theory.directionalTarget(makam);
             double segahCent = theory.relativeCent(makam, segah);
             String hz = Double.isFinite(confirmedTonicHertz)
                     ? " / " + i18n.formatNumber(confirmedTonicHertz
@@ -1980,7 +2057,7 @@ public final class MakamFrame extends JFrame {
             theoreticalTarget.setText(i18n.textOrDefault("theory.directional.reference",
                     "{0} referansı: {3} C / {4} Hc{5}\n"
                             + "Aday alanı: {1} < F0 < {2} (sınırlar hariç)",
-                    "Segâh", directionalInterval.lower(), directionalInterval.upper(),
+                    segah.toString(), directionalInterval.lower(), directionalInterval.upper(),
                     i18n.formatSignedNumber(segahCent, 2, 2),
                     i18n.formatSignedNumber(segahCent / HC_CENT, 3, 3), hz));
             return;
@@ -2046,12 +2123,26 @@ public final class MakamFrame extends JFrame {
                 700.0, 1.5, .02, 32.0, estimated);
     }
 
+    private List<Double> referenceTetrachord(TheoryCatalog.Makam makam) {
+        return theory.system() == ReferenceSystem.AEU
+                ? List.of(0.0, 5 * HC_CENT, 17 * HC_CENT, 22 * HC_CENT)
+                : java.util.Arrays.stream(theory.profileOffsets(makam), 0, 4).boxed().toList();
+    }
+
+    private String tetrachordDescription(TheoryCatalog.Makam makam) {
+        List<Double> cents = referenceTetrachord(makam);
+        return makam + " • " + cents.stream()
+                .map(value -> i18n.formatNumber(value / HC_CENT, 0, 3))
+                .collect(java.util.stream.Collectors.joining("–")) + " Hc • 2↔3: "
+                + i18n.formatNumber((cents.get(2) - cents.get(1)) / HC_CENT, 0, 3) + " Hc";
+    }
+
     private AnalysisConfig hicazConfig(TheoryCatalog.Makam makam, double tonic,
                                        boolean estimated) {
-        double midpoint = 11.0 * HC_CENT;
+        double midpoint = referenceTetrachord(makam).getLast() / 2.0;
         return new AnalysisConfig(makam.toString(), theory.tonicFor(makam).toString(),
-                "Hicaz 0–5–17–22 Hc", tonic, midpoint,
-                11.0, 11.0, 1.0,
+                theory.system() == ReferenceSystem.AEU ? "Hicaz 0–5–17–22 Hc" : tetrachordDescription(makam),
+                tonic, midpoint, midpoint / HC_CENT, midpoint / HC_CENT, 1.0,
                 .10, .35, .70, .28, .75, STABLE_SPREAD_HC,
                 AnalysisConfig.DEFAULT_MINIMUM_GLISSANDO_SECONDS,
                 AnalysisConfig.DEFAULT_MINIMUM_GLISSANDO_SPAN_COMMA,
@@ -2076,6 +2167,16 @@ public final class MakamFrame extends JFrame {
     }
 
     private void refreshTargetModel() {
+        boolean wasUpdating = updatingTheoryControls;
+        updatingTheoryControls = true;
+        try {
+            rebuildTargetModels();
+        } finally {
+            updatingTheoryControls = wasUpdating;
+        }
+    }
+
+    private void rebuildTargetModels() {
         TheoryCatalog.Makam makam = selectedMakam();
         Object previous = targetBox.getSelectedItem();
         Object previousLower = lowerBoundaryBox.getSelectedItem();
@@ -2141,10 +2242,12 @@ public final class MakamFrame extends JFrame {
         int directionalUpperIndex = previousDirectionalUpper instanceof TheoryCatalog.Note note
                 ? indexOfKey(directionalUpperModel, note.key()) : -1;
         if (directionalLowerIndex < 0) {
-            directionalLowerIndex = indexOfKey(directionalLowerModel, "dugah");
+            directionalLowerIndex = indexOfKey(directionalLowerModel,
+                    theory.system() == ReferenceSystem.AEU ? "dugah" : makam.tonicKey());
         }
         if (directionalUpperIndex < 0) {
-            directionalUpperIndex = indexOfKey(directionalUpperModel, "buselik");
+            directionalUpperIndex = indexOfKey(directionalUpperModel,
+                    theory.system() == ReferenceSystem.AEU ? "buselik" : theory.profileNote(makam, 2).key());
         }
         directionalLowerBoundaryBox.setSelectedIndex(Math.max(0, directionalLowerIndex));
         directionalUpperBoundaryBox.setSelectedIndex(Math.max(0, directionalUpperIndex));
@@ -2152,13 +2255,14 @@ public final class MakamFrame extends JFrame {
                 ? indexOfKey(glissandoLowerModel, note.key()) : -1;
         int glissandoUpperIndex = previousGlissandoUpper instanceof TheoryCatalog.Note note
                 ? indexOfKey(glissandoUpperModel, note.key()) : -1;
-        if (glissandoLowerIndex < 0) glissandoLowerIndex = indexOfKey(glissandoLowerModel, "dugah");
-        if (glissandoUpperIndex < 0) glissandoUpperIndex = indexOfKey(glissandoUpperModel, "buselik");
+        if (glissandoLowerIndex < 0) glissandoLowerIndex = indexOfKey(glissandoLowerModel, theory.system() == ReferenceSystem.AEU ? "dugah" : makam.tonicKey());
+        if (glissandoUpperIndex < 0) glissandoUpperIndex = indexOfKey(glissandoUpperModel, theory.system() == ReferenceSystem.AEU ? "buselik" : theory.profileNote(makam, 2).key());
         glissandoLowerPitchBox.setSelectedIndex(Math.max(0, glissandoLowerIndex));
         glissandoUpperPitchBox.setSelectedIndex(Math.max(0, glissandoUpperIndex));
     }
 
     private void placeholderSelectionChanged() {
+        if (updatingTheoryControls) return;
         if (selectedAnalysisMode() != MakamAnalysisMode.GLISSANDO_ANALYSIS) return;
         invalidateTargetAnalysis();
         refreshTheoryText();
@@ -2555,12 +2659,14 @@ public final class MakamFrame extends JFrame {
     }
 
     private void intervalBoundaryChanged() {
+        if (updatingTheoryControls) return;
         invalidateTargetAnalysis();
         refreshTheoryText();
         if (audio != null && Double.isFinite(confirmedTonicHertz)) refreshPreview(confirmedTonicHertz);
     }
 
     private void directionalBoundaryChanged() {
+        if (updatingTheoryControls) return;
         if (selectedAnalysisMode() != MakamAnalysisMode.USSAK_SEGAH_DIRECTIONAL) return;
         invalidateTargetAnalysis();
         refreshTheoryText();
@@ -2571,12 +2677,16 @@ public final class MakamFrame extends JFrame {
 
     private void refreshAnalysisModeControls() {
         MakamAnalysisMode mode = selectedAnalysisMode();
-        if (mode == MakamAnalysisMode.USSAK_SEGAH_DIRECTIONAL) selectTargetKey("segah");
+        if (mode == MakamAnalysisMode.USSAK_SEGAH_DIRECTIONAL && selectedMakam() != null) {
+            selectTargetKey(theory.directionalTarget(selectedMakam()).key());
+        }
         analysisSelectorLayout.show(analysisSelectorCards, mode.name());
         analyzeButton.setText(switch (mode) {
             case SINGLE_PITCH -> localized("action.analyze.single", "Tek perdeyi analiz et");
             case BETWEEN_PITCHES -> localized("action.analyze.between", "Perdeler arasını analiz et");
-            case USSAK_SEGAH_DIRECTIONAL -> localized("action.analyze.directional", "İnici-çıkıcı Segâh analizi");
+            case USSAK_SEGAH_DIRECTIONAL -> theory.system() == ReferenceSystem.AEU
+                    ? localized("action.analyze.directional", "İnici-çıkıcı Segâh analizi")
+                    : localized("module.directional", "İnici–Çıkıcı Perde Analizi");
             case HICAZ_AUGMENTED_INTERVAL -> localized("action.analyze.hicaz", "Artık aralığı analiz et");
             case GLISSANDO_ANALYSIS -> localized("action.analyze.glissando", "Glissandoları analiz et");
         });

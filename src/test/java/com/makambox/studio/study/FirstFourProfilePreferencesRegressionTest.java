@@ -21,7 +21,7 @@ public final class FirstFourProfilePreferencesRegressionTest {
             FirstFourProfilePreferences preferences = new FirstFourProfilePreferences(node);
             check(preferences.coreDisplayNames().equals(CORE),
                     "the five required proper names must be exact and ordered");
-            check(preferences.optionalDisplayNames().equals(OPTIONAL),
+            check(preferences.optionalDisplayNames().subList(0, OPTIONAL.size()).equals(OPTIONAL),
                     "the eight optional proper names must be exact and ordered");
             check(preferences.enabledOptionalDisplayNames().isEmpty(),
                     "new preferences must default to the five core profiles only");
@@ -43,6 +43,10 @@ public final class FirstFourProfilePreferencesRegressionTest {
                             "Segâh", "Nikriz", "Nişabur")),
                     "snapshot must append selected options without translating names");
 
+            preferences.setEnabledOptionalDisplayNames(List.of("Bozlak (Ekmelily)", "Hüseynî 4 (Ekmelily)"));
+            check(new FirstFourProfilePreferences(node).enabledOptionalDisplayNames().equals(
+                            List.of("Bozlak (Ekmelily)", "Hüseynî 4 (Ekmelily)")),
+                    "Ekmelily options must survive persistence");
             preferences.restoreDefaults();
             check(preferences.enabledOptionalDisplayNames().isEmpty(),
                     "restore defaults must switch off every optional profile");

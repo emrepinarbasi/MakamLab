@@ -19,11 +19,67 @@ public final class TheoryCatalog {
     }
 
     public record Makam(String name, String tonicKey) {
-        @Override public String toString() { return displayName(name); }
+        @Override public String toString() { if (tonicKey.startsWith(ReferenceSystem.EKMELILY.id() + "/")) {
+                return ReferenceSystem.ekmelilyProfiles().get(name).name();
+            }
+            return tonicKey.contains("/") ? referenceMakamName(name) : displayName(name); }
     }
 
     private final Map<String, Note> notes = new LinkedHashMap<>();
     private final List<Makam> makams = new ArrayList<>();
+    private final Map<Makam, List<Note>> profileNotes = new LinkedHashMap<>();
+    private ReferenceSystem system = ReferenceSystem.AEU;
+
+    public ReferenceSystem system() { return system; }
+
+    public static TheoryCatalog load(ReferenceSystem system, boolean english) {
+        if (system == ReferenceSystem.AEU) return loadDefault();
+        TheoryCatalog catalog = new TheoryCatalog();
+        catalog.system = system;
+        var data = ReferenceSystem.tuningSystems().get(system.id());
+        data.makamIntervals().forEach((key, offsets) -> {
+            if (!ReferenceSystem.usable(offsets)) return;
+            String prefix = system.id() + "/" + key + "/";
+            Map<Long, Note> scale = new java.util.TreeMap<>();
+            var ekmelily = system == ReferenceSystem.EKMELILY
+                    ? ReferenceSystem.ekmelilyProfiles().get(key) : null;
+            for (int index = 0; index < offsets.length; index++) {
+                for (int octave = -2; octave <= 2; octave++) {
+                    if (octave != 0 && offsets[index] >= 1200.0 - 1e-8) continue;
+                    String label = ekmelily == null
+                            ? (index == 0 ? (english ? "Tonic" : "Karar")
+                              : String.format(english ? java.util.Locale.US : java.util.Locale.forLanguageTag("tr"),
+                                    "%+.2f C", offsets[index]))
+                            : ekmelily.pitches().get(index);
+                    if (octave != 0) label += String.format(Locale.ROOT, " (%+d × 8va)", octave);
+                    String noteKey = prefix + index + "/" + octave;
+                    Note note = new Note(noteKey, label,
+                            Math.pow(2, (offsets[index] + octave * 1200.0) / 1200.0));
+                    catalog.notes.put(noteKey, note);
+                    long position = Math.round((offsets[index] + octave * 1200.0) * 1e7);
+                    if (octave == 0) scale.put(position, note);
+                    else scale.putIfAbsent(position, note);
+                }
+            }
+            Makam makam = new Makam(key, prefix + "0/0");
+            catalog.makams.add(makam);
+            catalog.profileNotes.put(makam, List.copyOf(scale.values()));
+        });
+        return catalog;
+    }
+
+    public double[] profileOffsets(Makam makam) {
+        return ReferenceSystem.tuningSystems().get(system.id()).intervalsFor(makam.name());
+    }
+
+    public Note profileNote(Makam makam, int index) {
+        return note(system.id() + "/" + makam.name() + "/" + index + "/0");
+    }
+
+    public Note directionalTarget(Makam makam) {
+        return system == ReferenceSystem.AEU ? note("segah") : profileNote(makam, 1);
+    }
+
 
     public static TheoryCatalog loadDefault() {
         TheoryCatalog catalog = new TheoryCatalog();
@@ -64,7 +120,7 @@ public final class TheoryCatalog {
 
     public List<Note> notesAround(Makam makam) {
         double tonicRatio = tonicFor(makam).ratio();
-        return notes.values().stream()
+        return notesForPitchAnalysis(makam).stream()
                 .filter(note -> note.ratio() >= tonicRatio * 0.48 && note.ratio() <= tonicRatio * 2.05)
                 .sorted((a, b) -> Double.compare(a.ratio(), b.ratio()))
                 .toList();
@@ -86,9 +142,21 @@ public final class TheoryCatalog {
         Objects.requireNonNull(makam, "makam");
         // Validate that the supplied makam belongs to a usable theory context.
         tonicFor(makam);
+        if (profileNotes.containsKey(makam)) return profileNotes.get(makam);
         return notes.values().stream()
                 .sorted((a, b) -> Double.compare(a.ratio(), b.ratio()))
                 .toList();
+    }
+
+    public static String referenceMakamName(String key) {
+        return switch (key) {
+            case "saba" -> "Sabâ";
+            case "bayati" -> "Bayatî";
+            case "gulizar" -> "Gülizâr";
+            case "kurdilihicazkar" -> "Kürdilihicazkâr";
+            case "tahirbuselik" -> "Tâhirbûselik";
+            default -> displayName(key);
+        };
     }
 
     public static String displayName(String raw) {

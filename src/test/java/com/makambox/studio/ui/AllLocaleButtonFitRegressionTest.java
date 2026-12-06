@@ -39,6 +39,9 @@ public final class AllLocaleButtonFitRegressionTest {
         AppLanguage original = localization.currentLanguage();
         Method showHome = MakamFrame.class.getDeclaredMethod("showHomeMenu");
         showHome.setAccessible(true);
+        Method openWorkspace = MakamFrame.class.getDeclaredMethod("openWorkspace", MakamAnalysisMode.class,
+                com.makambox.studio.theory.ReferenceSystem.class);
+        openWorkspace.setAccessible(true);
         int exitCode = 0;
         try {
             SwingUtilities.invokeAndWait(() -> {
@@ -56,7 +59,9 @@ public final class AllLocaleButtonFitRegressionTest {
                         for (String moduleName : MODULES) {
                             AbstractButton module = (AbstractButton) findNamed(frame, moduleName);
                             if (module == null) throw new AssertionError("Missing module " + moduleName);
-                            module.doClick();
+                            MakamAnalysisMode workspaceMode = MakamAnalysisMode.valueOf(
+                                    moduleName.substring("makam-home-".length()).toUpperCase(java.util.Locale.ROOT));
+                            openWorkspace.invoke(frame, workspaceMode, com.makambox.studio.theory.ReferenceSystem.AEU);
                             layout(frame);
                             assertWindow(frame, language.tag(), moduleName);
                             assertModuleBadge(frame, language.tag(), moduleName);
@@ -70,6 +75,14 @@ public final class AllLocaleButtonFitRegressionTest {
                                 layout(frame);
                                 assertWindow(frame, language.tag(),
                                         moduleName + "/between-pitches");
+                            }
+                            showHome.invoke(frame);
+                            enterWithEkmelily(module);
+                            layout(frame);
+                            assertWindow(frame, language.tag(), moduleName + "/ekmelily");
+                            JComboBox<?> makam = (JComboBox<?>) findNamed(frame, "makam-searchable-makam");
+                            if (makam.getItemCount() != 10 || !makam.getItemAt(0).toString().equals("Bozlak")) {
+                                throw new AssertionError("The Ekmelily profile list was not applied to " + moduleName);
                             }
                             showHome.invoke(frame);
                         }
@@ -91,6 +104,38 @@ public final class AllLocaleButtonFitRegressionTest {
                     + AppLanguage.supported().size() + " modules=" + MODULES.size());
         }
         System.exit(exitCode);
+    }
+
+    private static void enterWithEkmelily(AbstractButton module) {
+        var selectionMade = new java.util.concurrent.atomic.AtomicBoolean();
+        var select = new javax.swing.Timer(100, event -> {
+            for (java.awt.Window window : java.awt.Window.getWindows()) {
+                if (!window.isShowing() || !(window instanceof javax.swing.JDialog dialog)) continue;
+                if (findNamed(dialog, "makam-reference-system-choice") instanceof JComboBox<?> choices) {
+                    choices.setSelectedItem(com.makambox.studio.theory.ReferenceSystem.EKMELILY);
+                    selectionMade.set(true);
+                    ((javax.swing.Timer) event.getSource()).stop();
+                    dialog.getRootPane().getDefaultButton().doClick();
+                    return;
+                }
+            }
+        });
+        // The safety timer closes a broken test dialog so a layout check reports a failure.
+        var timeout = new javax.swing.Timer(4000, event -> {
+            for (java.awt.Window window : java.awt.Window.getWindows()) {
+                if (window instanceof javax.swing.JDialog && window.isShowing()) window.dispose();
+            }
+        });
+        timeout.setRepeats(false);
+        select.start();
+        timeout.start();
+        try {
+            module.doClick();
+        } finally {
+            select.stop();
+            timeout.stop();
+        }
+        if (!selectionMade.get()) throw new AssertionError("The module did not ask for a reference system");
     }
 
     private static void layout(MakamFrame frame) {

@@ -793,6 +793,9 @@ public final class AcademicStudyCharts {
             default -> t("report.chart.segahContextPositions", "Segâh pitch positions in {0} context",
                     "{0} bağlamında Segâh perde konumları", directionLabel(direction));
         };
+        if (!theory.referenceSystem().startsWith("Arel_Ezgi_Uzdilek")) {
+            title = title.replace("Segâh", theory.targetNote());
+        }
         BufferedImage image = canvas(title);
         Graphics2D g = graphics(image);
         double lower = Math.min(theory.lowerBoundaryHc(), theory.upperBoundaryHc());

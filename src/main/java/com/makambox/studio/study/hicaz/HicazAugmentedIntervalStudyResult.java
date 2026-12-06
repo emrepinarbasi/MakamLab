@@ -16,13 +16,15 @@ public record HicazAugmentedIntervalStudyResult(
                 degreeStatisticsByDirection,
         Map<HicazTetrachordDegree, HicazDegreeStatistics> overallDegreeStatistics,
         Map<HicazPhraseDirection, HicazIntervalStatistics> intervalStatisticsByDirection,
-        List<Transition> transitions
+        List<Transition> transitions,
+        List<Double> degreeReferenceCents
 ) {
     public HicazAugmentedIntervalStudyResult {
         if (!Double.isFinite(tonicHertz) || tonicHertz <= 0.0) {
             throw new IllegalArgumentException("tonicHertz must be finite and positive");
         }
         transitions = List.copyOf(transitions);
+        degreeReferenceCents = List.copyOf(degreeReferenceCents);
         events = List.copyOf(events == null ? List.of() : events);
         phrases = List.copyOf(phrases == null ? List.of() : phrases);
         directIntervals = List.copyOf(directIntervals == null ? List.of() : directIntervals);
@@ -38,7 +40,17 @@ public record HicazAugmentedIntervalStudyResult(
             Map<HicazPhraseDirection, Map<HicazTetrachordDegree, HicazDegreeStatistics>> directional,
             Map<HicazTetrachordDegree, HicazDegreeStatistics> overall,
             Map<HicazPhraseDirection, HicazIntervalStatistics> intervals) {
-        this(tonicHertz, events, phrases, directIntervals, directional, overall, intervals, List.of());
+        this(tonicHertz, events, phrases, directIntervals, directional, overall, intervals, List.of(),
+                java.util.Arrays.stream(HicazTetrachordDegree.values())
+                        .map(HicazTetrachordDegree::theoreticalCent).toList());
+    }
+
+    public double referenceCent(HicazTetrachordDegree degree) {
+        return degreeReferenceCents.get(degree.number() - 1);
+    }
+
+    public double referenceHc(HicazTetrachordDegree degree) {
+        return referenceCent(degree) / AnalysisConfig.COMMA_CENT;
     }
 
     public record Transition(int phraseIndex, HicazPhraseDirection direction,

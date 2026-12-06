@@ -1,5 +1,7 @@
 package com.makambox.studio.report.docx;
 
+import com.makambox.studio.theory.ReferenceSystem;
+
 import java.nio.file.Path;
 import java.util.Objects;
 
@@ -15,14 +17,23 @@ public record SpecializedAnalysisMetadata(
         double tonicHertz,
         String tonicMethod,
         String applicationVersion,
-        TonicEvidence tonicEvidence
+        TonicEvidence tonicEvidence,
+        ReferenceSystem referenceSystem
 ) {
     public SpecializedAnalysisMetadata(String sourceName, Path sourcePath, double durationSeconds,
                                        float sampleRate, String channelDescription, String makamName,
                                        String tonicNoteName, double tonicHertz, String tonicMethod,
                                        String applicationVersion) {
         this(sourceName, sourcePath, durationSeconds, sampleRate, channelDescription, makamName,
-                tonicNoteName, tonicHertz, tonicMethod, applicationVersion, null);
+                tonicNoteName, tonicHertz, tonicMethod, applicationVersion, null, ReferenceSystem.AEU);
+    }
+
+    public SpecializedAnalysisMetadata(String sourceName, Path sourcePath, double durationSeconds,
+                                       float sampleRate, String channelDescription, String makamName,
+                                       String tonicNoteName, double tonicHertz, String tonicMethod,
+                                       String applicationVersion, TonicEvidence evidence) {
+        this(sourceName, sourcePath, durationSeconds, sampleRate, channelDescription, makamName,
+                tonicNoteName, tonicHertz, tonicMethod, applicationVersion, evidence, ReferenceSystem.AEU);
     }
 
     public record TonicEvidence(double startSeconds, double endSeconds, double confidence,

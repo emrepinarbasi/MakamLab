@@ -5,6 +5,10 @@ import com.makambox.studio.model.AnalysisConfig;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.makambox.studio.theory.ReferenceSystem;
+import com.makambox.studio.theory.TheoryCatalog;
+
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Objects;
 
@@ -41,6 +45,16 @@ public final class FirstFourProfileReferenceCatalog {
 
     public static List<ReferenceProfile> references(TuningSystemCatalog.SystemData system) {
         Objects.requireNonNull(system, "system");
+        if (!ReferenceSystem.AEU.id().equals(system.name())) {
+            List<ReferenceProfile> result = new ArrayList<>();
+            system.makamIntervals().forEach((key, positions) -> {
+                if (!ReferenceSystem.usable(positions)) return;
+                String label = ReferenceSystem.EKMELILY.id().equals(system.name())
+                        ? ekmelilyDisplayName(key) : TheoryCatalog.referenceMakamName(key);
+                result.add(profile(result.size(), label, key, positions));
+            });
+            return List.copyOf(result);
+        }
         List<ReferenceProfile> result = new ArrayList<>(SPECIFICATIONS.size());
         for (int index = 0; index < SPECIFICATIONS.size(); index++) {
             Specification specification = SPECIFICATIONS.get(index);
@@ -79,9 +93,25 @@ public final class FirstFourProfileReferenceCatalog {
     public static List<ReferenceProfile> references(TuningSystemCatalog.SystemData system,
                                                     FirstFourProfileSelection selection) {
         Objects.requireNonNull(selection, "selection");
-        return references(system).stream()
-                .filter(value -> selection.includes(value.displayName()))
-                .toList();
+        if (ReferenceSystem.EKMELILY.id().equals(system.name())) {
+            List<ReferenceProfile> nativeProfiles = references(system);
+            if (selection.optionalDisplayNames().stream().noneMatch(ekmelilyDisplayNames()::contains)) {
+                return nativeProfiles;
+            }
+            return nativeProfiles.stream().filter(value -> selection.includes(value.displayName())).toList();
+        }
+        List<ReferenceProfile> result = new ArrayList<>(references(system).stream()
+                .filter(value -> !ReferenceSystem.AEU.id().equals(system.name())
+                        || selection.includes(value.displayName()))
+                .toList());
+        ReferenceSystem.ekmelilyProfiles().forEach((key, value) -> {
+            String name = ekmelilyDisplayName(key);
+            if (selection.includes(name)) {
+                result.add(profile(result.size() + SPECIFICATIONS.size(), name, key,
+                        value.cents().stream().mapToDouble(Double::doubleValue).toArray()));
+            }
+        });
+        return List.copyOf(result);
     }
 
     public static List<String> displayNames() {
@@ -93,7 +123,30 @@ public final class FirstFourProfileReferenceCatalog {
     }
 
     public static List<String> optionalDisplayNames() {
-        return displayNames().subList(CORE_PROFILE_COUNT, SPECIFICATIONS.size());
+        List<String> names = new ArrayList<>(displayNames().subList(CORE_PROFILE_COUNT, SPECIFICATIONS.size()));
+        names.addAll(ekmelilyDisplayNames());
+        return List.copyOf(names);
+    }
+
+    public static List<String> ekmelilyDisplayNames() {
+        return ReferenceSystem.ekmelilyProfiles().keySet().stream()
+                .map(FirstFourProfileReferenceCatalog::ekmelilyDisplayName).toList();
+    }
+
+    private static String ekmelilyDisplayName(String key) {
+        return ReferenceSystem.ekmelilyProfiles().get(key).name() + " (Ekmelily)";
+    }
+
+    private static ReferenceProfile profile(int order, String name, String key, double[] positions) {
+        List<Double> cent = Arrays.stream(positions, 0, 4).boxed().toList();
+        return new ReferenceProfile(order, name, key, cent,
+                cent.stream().map(value -> value / AnalysisConfig.COMMA_CENT).toList());
+    }
+
+    static List<ReferenceProfile> evidenceReferences(TuningSystemCatalog.SystemData system) {
+        var profiles = references(system);
+        return ReferenceSystem.AEU.id().equals(system.name())
+                ? profiles.subList(0, CORE_PROFILE_COUNT) : profiles;
     }
 
     /**
@@ -105,7 +158,7 @@ public final class FirstFourProfileReferenceCatalog {
      * profile.</p>
      */
     public static double coreFourthDegreeCent(TuningSystemCatalog.SystemData system) {
-        return references(system).stream().limit(CORE_PROFILE_COUNT)
+        return evidenceReferences(system).stream()
                 .mapToDouble(value -> value.centPositions().get(3))
                 .max().orElseThrow(() -> new IllegalStateException(
                         "Temel ilk-dört-ses kuram kataloğu boş olamaz"));
@@ -114,7 +167,7 @@ public final class FirstFourProfileReferenceCatalog {
     /** Resolves {@link #coreFourthDegreeCent(TuningSystemCatalog.SystemData)} by system name. */
     public static double coreFourthDegreeCent(String referenceSystem) {
         Map<String, TuningSystemCatalog.SystemData> systems =
-                new TuningSystemCatalog().loadBuiltIns();
+                ReferenceSystem.tuningSystems();
         TuningSystemCatalog.SystemData system = Objects.requireNonNull(
                 systems.get(referenceSystem), "Unknown reference system: " + referenceSystem);
         return coreFourthDegreeCent(system);
@@ -138,7 +191,7 @@ public final class FirstFourProfileReferenceCatalog {
     /** Resolves {@link #maximumFourthDegreeCent(TuningSystemCatalog.SystemData)} by system name. */
     public static double maximumFourthDegreeCent(String referenceSystem) {
         Map<String, TuningSystemCatalog.SystemData> systems =
-                new TuningSystemCatalog().loadBuiltIns();
+                ReferenceSystem.tuningSystems();
         TuningSystemCatalog.SystemData system = Objects.requireNonNull(
                 systems.get(referenceSystem), "Unknown reference system: " + referenceSystem);
         return maximumFourthDegreeCent(system);

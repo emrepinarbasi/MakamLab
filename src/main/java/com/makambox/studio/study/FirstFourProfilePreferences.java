@@ -1,5 +1,7 @@
 package com.makambox.studio.study;
 
+import com.makambox.studio.theory.ReferenceSystem;
+
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -110,12 +112,16 @@ public final class FirstFourProfilePreferences {
         List<String> names = FirstFourProfileReferenceCatalog.optionalDisplayNames();
         List<String> ids = List.of("saba", "segah", "mustear", "huzzam",
                 "nikriz", "pencgah", "ferahnak", "nisabur");
-        if (names.size() != ids.size()) {
+        if (names.size() != ids.size() + ReferenceSystem.ekmelilyProfiles().size()) {
             throw new ExceptionInInitializerError("Ek ilk-dört-ses profil sayısı değişti");
         }
         Map<String, String> result = new LinkedHashMap<>();
         for (int index = 0; index < ids.size(); index++) {
             result.put(ids.get(index), names.get(index));
+        }
+        int index = ids.size();
+        for (String id : ReferenceSystem.ekmelilyProfiles().keySet()) {
+            result.put("ekmelily-" + id, names.get(index++));
         }
         return Collections.unmodifiableMap(result);
     }

@@ -8,6 +8,7 @@ import com.makambox.studio.model.PitchEvent;
 import com.makambox.studio.model.PitchFrame;
 import com.makambox.studio.model.PitchOccurrence;
 import com.makambox.studio.theory.TheoryCatalog;
+import com.makambox.studio.theory.ReferenceSystem;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -45,7 +46,8 @@ public final class UssakSegahDirectionalAnalyzer {
             TheoryCatalog.Makam makam,
             double tonicHertz) {
         return analyze(frames, allCanonicalEvents, config, catalog, makam, tonicHertz,
-                catalog.note("dugah"), catalog.note("buselik"));
+                catalog.system() == ReferenceSystem.AEU ? catalog.note("dugah") : catalog.tonicFor(makam),
+                catalog.system() == ReferenceSystem.AEU ? catalog.note("buselik") : catalog.profileNote(makam, 2));
     }
 
     /**
@@ -76,14 +78,22 @@ public final class UssakSegahDirectionalAnalyzer {
         if (!Double.isFinite(tonicHertz) || tonicHertz <= 0.0) {
             throw new IllegalArgumentException("tonicHertz must be finite and positive");
         }
-        if (!"dugah".equals(catalog.tonicFor(makam).key())) {
+        boolean aeu = catalog.system() == ReferenceSystem.AEU;
+        if (aeu && !"dugah".equals(catalog.tonicFor(makam).key())) {
             throw new IllegalArgumentException(
                     "Uşşak dörtlüsü Segâh analizi için karar perdesi Dügâh olmalıdır");
         }
 
         double tonicAbsoluteCent = PitchTracker.hertzToCent(tonicHertz);
-        double segahCent = catalog.relativeCent(makam, catalog.note("segah"));
-        double buselikCent = catalog.relativeCent(makam, catalog.note("buselik"));
+        TheoryCatalog.Note target = catalog.directionalTarget(makam);
+        DirectionReferences reference = new DirectionReferences(
+                aeu ? catalog.note("dugah") : catalog.tonicFor(makam),
+                target, aeu ? catalog.note("cargah") : catalog.profileNote(makam, 2),
+                aeu ? catalog.note("neva") : catalog.profileNote(makam, 3), aeu);
+        double segahCent = catalog.relativeCent(makam, target);
+        double buselikCent = catalog.relativeCent(makam,
+                aeu ? catalog.note("buselik") : secondBoundary);
+        if (!aeu) buselikCent = Math.max(buselikCent, catalog.relativeCent(makam, firstBoundary));
         double firstBoundaryCent = catalog.relativeCent(makam, firstBoundary);
         double secondBoundaryCent = catalog.relativeCent(makam, secondBoundary);
         if (firstBoundary.key().equals(secondBoundary.key())
@@ -107,7 +117,7 @@ public final class UssakSegahDirectionalAnalyzer {
         List<UssakSegahEvent> events = new ArrayList<>(regions.size());
         for (FrameRegion region : regions) {
             events.add(event(events.size() + 1, region, frames, allCanonicalEvents,
-                    tonicAbsoluteCent, segahCent, functionalLower, functionalUpper, step));
+                    tonicAbsoluteCent, segahCent, functionalLower, functionalUpper, step, reference));
         }
 
         EnumMap<UssakSegahUsageClass, StudyStatistics> statistics =
@@ -127,6 +137,9 @@ public final class UssakSegahDirectionalAnalyzer {
                 events, statistics, overall);
     }
 
+    private record DirectionReferences(TheoryCatalog.Note tonic, TheoryCatalog.Note target,
+                                       TheoryCatalog.Note third, TheoryCatalog.Note fourth, boolean aeu) { }
+
     private static UssakSegahEvent event(int index, FrameRegion region,
                                          List<PitchFrame> frames,
                                          List<PitchEvent> canonical,
@@ -134,7 +147,7 @@ public final class UssakSegahDirectionalAnalyzer {
                                          double theoreticalSegahCent,
                                          double functionalLowerAbsoluteCent,
                                          double buselikBoundaryAbsoluteCent,
-                                         double step) {
+                                         double step, DirectionReferences reference) {
         List<PitchFrame> reliable = frames.subList(region.start(), region.end() + 1).stream()
                 .filter(UssakSegahDirectionalAnalyzer::eligible).toList();
         double duration = frames.get(region.end()).timeSeconds()
@@ -165,24 +178,24 @@ public final class UssakSegahDirectionalAnalyzer {
 
         double startSeconds = frames.get(region.start()).timeSeconds();
         double endSeconds = frames.get(region.end()).timeSeconds() + step;
-        Anchor previous = nearestAnchor(canonical, startSeconds, true);
-        Anchor next = nearestAnchor(canonical, endSeconds, false);
+        Anchor previous = nearestAnchor(canonical, startSeconds, true, reference);
+        Anchor next = nearestAnchor(canonical, endSeconds, false, reference);
         Anchor beforePrevious = previous == Anchor.NONE ? Anchor.NONE
-                : nearestAnchor(canonical, previous.startSeconds(), true);
+                : nearestAnchor(canonical, previous.startSeconds(), true, reference);
         Anchor afterNext = next == Anchor.NONE ? Anchor.NONE
-                : nearestAnchor(canonical, next.endSeconds(), false);
+                : nearestAnchor(canonical, next.endSeconds(), false, reference);
         boolean phraseFinal = followingSilence(frames, region.end(), .28, step);
 
         UssakSegahUsageClass usageClass = UssakSegahUsageClass.OTHER;
-        boolean fullAscending = is(previous, "dugah") && is(next, "cargah");
-        boolean extendedAscending = fullAscending && is(afterNext, "neva");
-        boolean fullDescending = is(previous, "cargah") && is(next, "dugah");
-        boolean extendedDescending = fullDescending && is(beforePrevious, "neva");
+        boolean fullAscending = is(previous, reference.tonic().key()) && is(next, reference.third().key());
+        boolean extendedAscending = fullAscending && is(afterNext, reference.fourth().key());
+        boolean fullDescending = is(previous, reference.third().key()) && is(next, reference.tonic().key());
+        boolean extendedDescending = fullDescending && is(beforePrevious, reference.fourth().key());
         boolean partialAscending = false;
         boolean partialDescending = false;
-        if (is(previous, "dugah") && !is(next, "dugah")) partialAscending = true;
-        if (!is(previous, "dugah") && is(next, "dugah")) partialDescending = true;
-        if (is(previous, "dugah") && is(next, "dugah")) {
+        if (is(previous, reference.tonic().key()) && !is(next, reference.tonic().key())) partialAscending = true;
+        if (!is(previous, reference.tonic().key()) && is(next, reference.tonic().key())) partialDescending = true;
+        if (is(previous, reference.tonic().key()) && is(next, reference.tonic().key())) {
             double beforeGap = Math.max(0.0, startSeconds - previous.endSeconds());
             double afterGap = Math.max(0.0, next.startSeconds() - endSeconds);
             partialAscending = beforeGap + .12 < afterGap;
@@ -208,7 +221,7 @@ public final class UssakSegahDirectionalAnalyzer {
         double anchorConfidence = switch (usageClass) {
             case ASCENDING_PHRASE, DESCENDING_PHRASE -> fullPhrase
                     ? Math.min(previous.confidence(), next.confidence())
-                    : (is(previous, "dugah") ? previous.confidence() : next.confidence()) * .85;
+                    : (is(previous, reference.tonic().key()) ? previous.confidence() : next.confidence()) * .85;
             case DIRECT_HOLD -> phraseFinal ? 1.0 : .80;
             case OTHER -> 0.0;
         };
@@ -240,7 +253,7 @@ public final class UssakSegahDirectionalAnalyzer {
                 : usageClass == UssakSegahUsageClass.DIRECT_HOLD ? EventType.CADENTIAL_HOLD
                 : duration >= .35 ? EventType.SUSTAINED : EventType.PASSING;
         double observedRelative = observed - tonicAbsoluteCent;
-        StudyPitchEvent measurement = new StudyPitchEvent(index, "segah", "Segâh",
+        StudyPitchEvent measurement = new StudyPitchEvent(index, reference.target().key(), reference.target().toString(),
                 startSeconds, endSeconds, duration, PitchTracker.centToHertz(observed),
                 theoreticalSegahCent, observedRelative,
                 observedRelative / AnalysisConfig.COMMA_CENT,
@@ -248,8 +261,8 @@ public final class UssakSegahDirectionalAnalyzer {
                 entry, settled, exit, stability, vibratoSpan,
                 averageConfidence, direction, direction, direction, type, phraseFinal);
 
-        Anchor localTonic = is(previous, "dugah") ? previous
-                : is(next, "dugah") ? next : Anchor.NONE;
+        Anchor localTonic = is(previous, reference.tonic().key()) ? previous
+                : is(next, reference.tonic().key()) ? next : Anchor.NONE;
         double localTonicHertz = localTonic == Anchor.NONE ? Double.NaN
                 : PitchTracker.centToHertz(localTonic.observedCent());
         double localDeviation = localTonic == Anchor.NONE ? Double.NaN
@@ -273,6 +286,15 @@ public final class UssakSegahDirectionalAnalyzer {
             path = "Segâh→Dügâh (üst çıpalar doğrulanmadı)";
         } else if (usageClass == UssakSegahUsageClass.OTHER) {
             path = anchorName(previous) + "→Segâh→" + anchorName(next);
+        }
+        if (!reference.aeu()) {
+            path = path.replace("Dügâh", reference.tonic().toString())
+                    .replace("Çargâh", reference.third().toString())
+                    .replace("Nevâ", reference.fourth().toString())
+                    .replace("Segâh", reference.target().toString());
+            exclusion = exclusion.replace("Dügâh–Bûselik", "Seçili")
+                    .replace("Dügâh", reference.tonic().toString())
+                    .replace("Segâh", reference.target().toString());
         }
         return new UssakSegahEvent(index, measurement, usageClass,
                 previous.key(), previous.name(), next.key(), next.name(), path,
@@ -358,12 +380,13 @@ public final class UssakSegahDirectionalAnalyzer {
     }
 
     private static Anchor nearestAnchor(List<PitchEvent> events, double boundary,
-                                        boolean previous) {
+                                        boolean previous, DirectionReferences reference) {
         Anchor best = Anchor.NONE;
         double bestGap = Double.POSITIVE_INFINITY;
         for (PitchEvent value : events) {
-            if (!value.noteKey().equals("dugah") && !value.noteKey().equals("cargah")
-                    && !value.noteKey().equals("neva")) continue;
+            if (!value.noteKey().equals(reference.tonic().key())
+                    && !value.noteKey().equals(reference.third().key())
+                    && !value.noteKey().equals(reference.fourth().key())) continue;
             PitchOccurrence occurrence = value.occurrence();
             if (occurrence.confidence() < MINIMUM_FRAME_CONFIDENCE
                     || occurrence.durationSeconds() < .060 - 1.0e-9) continue;

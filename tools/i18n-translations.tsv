@@ -1875,3 +1875,25 @@ en-US	report.hicaz.octaveTableNotes	Each flagged row shows competing periodicity
 tr-TR	report.hicaz.octaveTableNotes	İşaretlenen satırlar alternatif periyodisite puanlarını gösterir. Ölçülen frekans denetim için korunur.
 en-US	report.hicaz.partialPathDefinition	The Other degree paths group includes short paths and paths that skip a degree. Interval averages use observed adjacent transitions that meet the analysis criteria.
 tr-TR	report.hicaz.partialPathDefinition	Sırasız Dörtlü grubu, dört dereceyi sırayla tamamlamayan kısa dizileri ve derece atlayan yolları kapsar. Aralık ortalamalarına ölçüm ölçütlerini karşılayan komşu geçişler girer.
+tr-TR	theory.chooseSystem	Ses sistemi seç
+tr-TR	theory.openModule	Analizi aç
+tr-TR	field.ekmelilyProfile	Dizi / Donanım
+tr-TR	result.reference.paths	{0} çıkıcı, {1} inici • {2} doğrudan 2↔3 geçişi
+tr-TR	report.directional.systemMethod	Seçili profilin ikinci kayıtlı perde konumu referanstır. Adaylar seçilen sınırların kesin olarak içinde aranır. Yönler, karar sesi ve profildeki sonraki iki perde konumu kullanılarak belirlenir.
+tr-TR	report.method.selectedSystemAssignment	Kanonik perde olayları seçili referans profilinin birbirini dışlayan perde merkezlerine atanmıştır.
+tr-TR	report.method.nearestSelectedReference	Her olay için seçili referans profilindeki en yakın perde merkezi belirlenir ve imzalı sapma C ve Hc cinsinden raporlanır.
+tr-TR	report.augmented.profilePurpose	Seçili profilin ilk dört perde konumunun yönsel analizi
+tr-TR	report.augmented.profileMethod	İlk dört kayıtlı perde konumu referans alınır. Doğrudan 2↔3 geçişinin genişliği, bu iki kuramsal konumun uzaklığıyla karşılaştırılır.
+tr-TR	report.augmented.directReference	Seçili profilin 2↔3 kuramsal aralığı {0}.
+tr-TR	report.augmented.directNotes	Ana istatistiğe giren {0} doğrudan geçişin ortalaması {1}. Kuramsal aralık {2}.
+en-US	field.ekmelilyProfile	Scale / Key signature
+en-US	report.augmented.directNotes	The mean for {0} accepted direct transitions is {1}. The theoretical interval is {2}.
+en-US	report.augmented.directReference	The selected profile’s 2↔3 reference interval is {0}.
+en-US	report.augmented.profileMethod	The reference uses the first four stored positions of the selected profile. The width of the direct 2↔3 transition is compared with the distance between those two reference positions.
+en-US	report.augmented.profilePurpose	Directional analysis of the first four positions in the selected profile
+en-US	report.directional.systemMethod	The second stored pitch position of the selected profile is the reference. Candidates are sought strictly within the selected boundaries. Directions use the tonic and the next two profile positions as anchors.
+en-US	report.method.nearestSelectedReference	The nearest centre in the selected reference profile is determined for each event, and its signed deviation is reported in C and Hc.
+en-US	report.method.selectedSystemAssignment	Canonical pitch events use mutually exclusive centres from the selected reference profile.
+en-US	result.reference.paths	{0} ascending, {1} descending • {2} direct 2↔3 transitions
+en-US	theory.chooseSystem	Choose a reference system
+en-US	theory.openModule	Open analysis

@@ -1,6 +1,7 @@
 package com.makambox.studio.study;
 
 import com.makambox.studio.legacy.TuningSystemCatalog;
+import com.makambox.studio.theory.ReferenceSystem;
 import com.makambox.studio.model.AnalysisConfig;
 import com.makambox.studio.model.PitchEvent;
 import com.makambox.studio.model.PitchOccurrence;
@@ -57,7 +58,7 @@ public final class MakamProfileComparator {
     private final Map<String, TuningSystemCatalog.SystemData> systems;
 
     public MakamProfileComparator() {
-        systems = new TuningSystemCatalog().loadBuiltIns();
+        systems = ReferenceSystem.tuningSystems();
     }
 
     public MakamProfileComparison compare(List<PitchEvent> events, double tonicHertz,
@@ -441,9 +442,7 @@ public final class MakamProfileComparator {
 
     private static DegreeBands degreeBands(TuningSystemCatalog.SystemData system) {
         List<FirstFourProfileReferenceCatalog.ReferenceProfile> core =
-                FirstFourProfileReferenceCatalog.references(system).stream()
-                        .limit(FirstFourProfileReferenceCatalog.coreDisplayNames().size())
-                        .toList();
+                FirstFourProfileReferenceCatalog.evidenceReferences(system);
         double degree2Maximum = core.stream()
                 .mapToDouble(value -> value.centPositions().get(1)).max().orElseThrow();
         double degree2Minimum = core.stream()

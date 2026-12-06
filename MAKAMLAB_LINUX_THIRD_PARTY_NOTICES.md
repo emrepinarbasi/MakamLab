@@ -24,3 +24,5 @@ kopyasına dönüştürmek için çağırır.
 
 MakamBox Studio'nun NeuralNote/MuScriptor, LilyPond ve transkripsiyon
 bileşenleri bu MakamLab dağıtımının parçası değildir.
+
+The THM (Ekmelily) 17 reference includes derived key-signature data from Thomas Richter’s Ekmelily (2025-01-04), with LilyPond note tables by Adam Good. License: GPL-3.0-or-later. The source and derived table are bundled under `theory/` in the application JAR. <https://github.com/tr-igem/ekmelily>

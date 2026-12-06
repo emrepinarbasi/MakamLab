@@ -11,6 +11,7 @@ Hacklily; those components are not part of this distribution.
 | Component | Version | License / distribution |
 |---|---:|---|
 | MakamLab | 1.1.2 | GPL-3.0-or-later |
+| Ekmelily Turkish makam key-signature data | revision 2025-01-04 | GPL-3.0-or-later |
 | MakamBox theory/reference data | recorded revision `fdfbd03531af…` | GPL-3.0-or-later |
 | JLayer | 1.0.1 | LGPL-2.1-only |
 | Apache POI / POI OOXML | 6.0.0 | Apache-2.0 |
@@ -33,6 +34,14 @@ Makam intervals, tonic mappings, templates, and related reference resources are
 adapted from Bilge Miraç Atıcı's GPL-licensed MakamBox project:
 <https://github.com/miracatici/MakamBox>. The recorded source revision and
 conversion note are in `src/main/resources/legacy/ORIGIN.md`.
+
+## Ekmelily reference data
+
+`src/main/resources/theory/ekmelily-thm17.tsv` derives the ten named
+donanım profiles from Thomas Richter's `ekmel-turkish-makam.ily`
+(GPL-3.0-or-later), incorporating Adam Good's LilyPond note and key tables.
+The original file is retained next to the derived table.
+<https://github.com/tr-igem/ekmelily>
 
 ## Audio support
 

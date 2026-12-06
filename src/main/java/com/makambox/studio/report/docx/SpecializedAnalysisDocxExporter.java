@@ -8,6 +8,7 @@ import com.makambox.studio.study.glissando.PitchPairGlissandoStudyResult;
 import com.makambox.studio.study.hicaz.HicazAugmentedIntervalMeasurement;
 import com.makambox.studio.study.hicaz.HicazAugmentedIntervalStudyResult;
 import com.makambox.studio.study.hicaz.HicazDegreeEvent;
+import com.makambox.studio.theory.ReferenceSystem;
 import com.makambox.studio.study.hicaz.HicazDegreeStatistics;
 import com.makambox.studio.study.hicaz.HicazIntervalStatistics;
 import com.makambox.studio.study.hicaz.HicazPhrase;
@@ -74,20 +75,26 @@ public final class SpecializedAnalysisDocxExporter {
         write(requestedPath, document -> {
             String title = t("result.hicaz.title", "Augmented Interval Analysis", "Artık Aralık Analizi");
             configure(document, title);
-            cover(document, title, metadata, true, t("report.hicaz.purpose",
+            cover(document, title, metadata, true, metadata.referenceSystem() != ReferenceSystem.AEU
+                    ? t("report.augmented.profilePurpose", "Directional analysis of the first four positions in the selected profile",
+                        "Seçili profilin ilk dört perde konumunun yönsel analizi")
+                    : t("report.hicaz.purpose",
                     "Directional analysis of the augmented interval between degrees 2 and 3 of the Hicaz tetrachord and the intonation deviations of degrees 2, 3 and 4",
                     "Hicaz dörtlüsünün 2. ve 3. dereceleri arasındaki artık aralık ile 2., 3. ve 4. derece icra sapmalarının yönlere göre incelenmesi"));
             terminology(document);
-            hicazTheory(document, metadata);
-            hicazSummary(document, result);
-            hicazSequenceTables(document, result);
-            hicazComparisons(document, result);
-            hicazDirectionSection(document, result, HicazPhraseDirection.ASCENDING);
-            hicazDirectionSection(document, result, HicazPhraseDirection.DESCENDING);
-            hicazPhrases(document, result);
+            hicazTheory(document, metadata, result);
+            hicazSummary(document, result, metadata.referenceSystem());
+            hicazSequenceTables(document, result, metadata.referenceSystem());
+            hicazComparisons(document, result, metadata.referenceSystem());
+            hicazDirectionSection(document, result, metadata.referenceSystem(), HicazPhraseDirection.ASCENDING);
+            hicazDirectionSection(document, result, metadata.referenceSystem(), HicazPhraseDirection.DESCENDING);
+            hicazPhrases(document, result, metadata.referenceSystem());
             hicazEvents(document, result);
             methodAndLimits(document, List.of(
-                    t("report.hicaz.method.reference", "The AEU Hicaz comparison profile uses 0, 5, 17 and 22 Hc relative to the confirmed reference frequency.", "AEU Hicaz karşılaştırma profili, onaylanan referans frekansına göre 0, 5, 17 ve 22 Hc konumlarını kullanır."),
+                    metadata.referenceSystem() != ReferenceSystem.AEU ? t("report.augmented.profileMethod",
+                        "The reference uses the first four stored positions of the selected profile. The width of the direct 2↔3 transition is compared with the distance between those two reference positions.",
+                        "İlk dört kayıtlı perde konumu referans alınır. Doğrudan 2↔3 geçişinin genişliği, bu iki kuramsal konumun uzaklığıyla karşılaştırılır.")
+                    : t("report.hicaz.method.reference", "The AEU Hicaz comparison profile uses 0, 5, 17 and 22 Hc relative to the confirmed reference frequency.", "AEU Hicaz karşılaştırma profili, onaylanan referans frekansına göre 0, 5, 17 ve 22 Hc konumlarını kullanır."),
                     t("report.hicaz.method.paths", "Ascending and descending phrases were built only from degree paths that are ordered in time and move in one direction. Short subpaths within a longer phrase were not counted separately.", "Çıkıcı ve inici cümleler yalnız zaman içinde sıralı ve tek yönde ilerleyen derece yollarından oluşturulmuştur. Bir uzun cümle içindeki kısa alt yollar ayrıca sayılmamıştır."),
                     t("report.hicaz.method.interval", "The augmented interval was measured only in an actual 2→3 or 3→2 transition. Leaps such as 1→3 do not substitute for an augmented-interval measurement.", "Artık aralık yalnız gerçek 2→3 veya 3→2 geçişinde ölçülmüştür. 1→3 gibi atlamalar artık aralık ölçümü yerine geçmez."),
                     t("report.method.auditConfidence", "Candidates in the 35–65 percent confidence range were retained in the audit table but excluded from the primary means and medians.", "Yüzde 35–65 güven aralığındaki adaylar silinmemiş, denetim tablosunda korunmuş; ana ortalama ve medyanlara katılmamıştır.")),
@@ -198,10 +205,16 @@ public final class SpecializedAnalysisDocxExporter {
                     "Son kararlı ses adayı"), evidence != null && finite(evidence.finalCandidateHertz())
                     ? number(evidence.finalCandidateHertz(), 4) + " Hz" : "—"));
             sourceRows.add(row(t("report.hicaz.profile", "Comparison profile", "Karşılaştırma profili"),
-                    t("report.hicaz.aeu", "AEU Hicaz (53 Hc)", "AEU Hicaz (53 Hc)")));
+                    metadata.referenceSystem() == ReferenceSystem.AEU
+                            ? t("report.hicaz.aeu", "AEU Hicaz (53 Hc)", "AEU Hicaz (53 Hc)")
+                            : metadata.makamName()));
         } else {
             sourceRows.add(row(t("report.makam", "Makam", "Makam"), metadata.makamName()));
             sourceRows.add(row(t("report.tonic", "Tonic", "Karar"), metadata.tonicNoteName() + " — " + referenceHertz));
+        }
+        if (metadata.referenceSystem() != ReferenceSystem.AEU) {
+            sourceRows.add(row(t("report.referenceSystem", "Reference system", "Referans sistemi"),
+                    metadata.referenceSystem().toString()));
         }
         sourceRows.add(row(t("report.tonicMethod", "Tonic selection method", "Karar seçim yöntemi"),
                 ReportLocalization.displayLabel(metadata.tonicMethod())));
@@ -240,30 +253,34 @@ public final class SpecializedAnalysisDocxExporter {
         paragraph(document, t("report.guide.mad", "MAD describes how far events spread around the median. A smaller MAD means more consistent events; a larger MAD means more variable performance.", "MAD, olayların medyan çevresinde ne kadar yayıldığını açıklar. Küçük MAD daha birbirine yakın, büyük MAD daha değişken icra anlamına gelir."));
     }
 
-    private static void hicazTheory(XWPFDocument document, SpecializedAnalysisMetadata metadata) {
+    private static void hicazTheory(XWPFDocument document, SpecializedAnalysisMetadata metadata,
+                                    HicazAugmentedIntervalStudyResult result) {
+        boolean aeu = metadata.referenceSystem() == ReferenceSystem.AEU;
         heading(document, t("report.hicaz.theory", "Theoretical reference values", "Kuramsal referans değerleri"), 1);
-        paragraph(document, t("report.hicaz.referenceExplanation",
+        paragraph(document, aeu ? t("report.hicaz.referenceExplanation",
                 "The tonic is degree 1. The reference sequence is 0–5–17–22 Hc. The augmented interval between degrees 2 and 3 is therefore 12 Hc, or {0} C.",
                 "Karar sesi 1. derece kabul edilmiştir. Referans dizilim 0–5–17–22 Hc olarak tanımlanmıştır. Buna göre 2. ve 3. dereceler arasındaki artık aralık 12 Hc, yani {0} C olarak hesaplanır.",
-                number(HicazAugmentedIntervalMeasurement.THEORETICAL_INTERVAL_CENT, 3)));
+                number(HicazAugmentedIntervalMeasurement.THEORETICAL_INTERVAL_CENT, 3))
+                : t("report.augmented.directReference", "The selected profile’s 2↔3 reference interval is {0}.",
+                        "Seçili profilin 2↔3 kuramsal aralığı {0}.", pair(reference23(result))));
         List<String[]> rows = new ArrayList<>();
         for (HicazTetrachordDegree degree : HicazTetrachordDegree.values()) {
-            rows.add(row(Integer.toString(degree.number()), degreeLabel(degree),
-                    signed(degree.theoreticalCent(), 3) + " C",
-                    signed(degree.theoreticalHc(), 3) + " Hc",
-                    number(degree.theoreticalHertz(metadata.tonicHertz()), 4) + " Hz"));
+            rows.add(row(Integer.toString(degree.number()), aeu ? degreeLabel(degree) : Integer.toString(degree.number()),
+                    signed(result.referenceCent(degree), 3) + " C",
+                    signed(result.referenceHc(degree), 3) + " Hc",
+                    number(metadata.tonicHertz() * Math.pow(2.0, result.referenceCent(degree) / 1200.0), 4) + " Hz"));
         }
         table(document, new String[]{t("report.degree", "Degree", "Derece"), t("report.function", "Function", "İşlev"),
                 t("report.relativeCent", "Relative to tonic (C)", "Karara göre C"),
                 t("report.relativeHc", "Relative to tonic (Hc)", "Karara göre Hc"),
                 t("report.frequency", "Frequency", "Frekans")}, rows);
-        paragraph(document, t("report.hicaz.referenceTableNotes",
+        if (aeu) paragraph(document, t("report.hicaz.referenceTableNotes",
                 "The four reference positions are 0, 5, 17 and 22 Hc. Their adjacent widths are 5, 12 and 5 Hc. The frequencies in the table are calculated from the confirmed reference frequency.",
                 "Dört referans konumu 0, 5, 17 ve 22 Hc’dir. Komşu aralıklar 5, 12 ve 5 Hc olur. Tablodaki frekanslar onaylanan referans frekansından hesaplanır."));
     }
 
     private static void hicazSummary(XWPFDocument document,
-                                     HicazAugmentedIntervalStudyResult result) throws IOException {
+                                     HicazAugmentedIntervalStudyResult result, ReferenceSystem referenceSystem) throws IOException {
         heading(document, t("report.hicaz.overallDegrees", "Overall degree summary", "Genel derece özeti"), 1);
         paragraph(document, t("report.hicaz.overallExplanation", "This table is the overall summary in which every event from reliable ascending and descending phrases is used once.", "Bu tablo, güvenilir çıkıcı ve inici cümlelerdeki olayların birer kez kullanıldığı genel özettir."));
         List<String[]> rows = new ArrayList<>();
@@ -276,7 +293,7 @@ public final class SpecializedAnalysisDocxExporter {
         paragraph(document, t("report.hicaz.degreeTableNotes",
                 "n counts the pitch events shown for each degree. A positive mean indicates a higher pitch than that degree’s reference and a negative mean indicates a lower pitch. The last column counts events within one Hc of the reference.",
                 "n, her derece için ölçülen perde olayı sayısıdır. Pozitif ortalama o derecenin referansından daha tiz, negatif ortalama daha pest kullanımı gösterir. Son sütun referansa bir Hc uzaklık içinde kalan olayları sayar."));
-        addPicture(document, hicazScatter(result, null), t("report.hicaz.overallChart", "Overall Hicaz degree deviations", "Genel Hicaz derece sapmaları"));
+        addPicture(document, hicazScatter(result, null), systemText(referenceSystem, t("report.hicaz.overallChart", "Overall Hicaz degree deviations", "Genel Hicaz derece sapmaları")));
         paragraph(document, t("report.hicaz.scatterNotes",
                 "Each point represents an observed pitch event. The zero line is the theoretical centre of each degree. The two thinner lines mark one Hc above and below it.",
                 "Her nokta bir perde olayını temsil eder. Sıfır çizgisi her derecenin kendi kuramsal merkezidir. İki ince çizgi bu merkezin bir Hc üstünü ve altını işaretler."));
@@ -284,6 +301,7 @@ public final class SpecializedAnalysisDocxExporter {
 
     private static void hicazDirectionSection(XWPFDocument document,
                                               HicazAugmentedIntervalStudyResult result,
+                                              ReferenceSystem referenceSystem,
                                               HicazPhraseDirection direction) throws IOException {
         // Each direction is a complete academic comparison unit (summary table,
         // direct 2↔3 measurement and chart).  Starting it on a fresh page prevents
@@ -302,7 +320,7 @@ public final class SpecializedAnalysisDocxExporter {
         HicazIntervalStatistics interval = result.intervalStatistics(direction);
         table(document, new String[]{t("report.hicaz.direct23", "Direct 2↔3 measurement", "Doğrudan 2↔3 ölçümü"), t("report.value", "Value", "Değer")}, List.of(
                 row(t("report.eventCount", "Event count", "Olay sayısı"), Integer.toString(interval.count())),
-                row(t("report.hicaz.theoreticalAugmented", "Theoretical augmented interval", "Kuramsal artık aralık"), number(271.698, 3) + " C / " + number(12, 3) + " Hc"),
+                row(t("report.hicaz.theoreticalAugmented", "Theoretical augmented interval", "Kuramsal artık aralık"), number(reference23(result), 3) + " C / " + number(reference23(result) / AnalysisConfig.COMMA_CENT, 3) + " Hc"),
                 row(t("report.observedMean", "Observed mean", "Ortalama gözlenen"), pair(interval.meanObservedIntervalCent())),
                 row(t("report.observedMedian", "Observed median", "Medyan gözlenen"), pair(interval.medianObservedIntervalCent())),
                 row(t("report.meanDeviation", "Mean deviation", "Ortalama sapma"), pair(interval.meanDeviationCent())),
@@ -314,9 +332,27 @@ public final class SpecializedAnalysisDocxExporter {
         paragraph(document, interval.count() == 0
                 ? t("report.hicaz.noDirectNotes", "There are no accepted direct transitions for this direction.",
                         "Bu yönde ana istatistiğe giren doğrudan geçiş bulunmadı.")
+                : referenceSystem != ReferenceSystem.AEU
+                ? t("report.augmented.directNotes", "The mean for {0} accepted direct transitions is {1}. The theoretical interval is {2}.",
+                        "Ana istatistiğe giren {0} doğrudan geçişin ortalaması {1}. Kuramsal aralık {2}.",
+                        Integer.toString(interval.count()), pair(interval.meanObservedIntervalCent()), pair(reference23(result)))
                 : t("report.hicaz.directNotes", "The mean for {0} accepted direct transitions is {1}, compared with the 12 Hc AEU reference.",
                         "Ana istatistiğe giren {0} doğrudan geçişin ortalaması {1}. AEU karşılaştırma değeri 12 Hc.",
                         Integer.toString(interval.count()), pair(interval.meanObservedIntervalCent())));
+    }
+
+    private static String systemText(ReferenceSystem system, String text) {
+        if (system == ReferenceSystem.AEU) return text;
+        return text.replace("AEU", system.toString()).replace("Hicaz ", "")
+                .replace("Deviation from 12 Hc", "Deviation from reference")
+                .replace("12 Hc'den sapma", "Referanstan sapma")
+                .replace("12 Hc reference", "selected reference")
+                .replace("12 Hc referansı", "seçili referans");
+    }
+
+    private static double reference23(HicazAugmentedIntervalStudyResult result) {
+        return result.referenceCent(HicazTetrachordDegree.DEGREE_3)
+                - result.referenceCent(HicazTetrachordDegree.DEGREE_2);
     }
 
     private static String[] degreeStatsRow(String label, HicazDegreeStatistics s) {
@@ -333,7 +369,7 @@ public final class SpecializedAnalysisDocxExporter {
     }
 
     private static void hicazSequenceTables(XWPFDocument document,
-                                             HicazAugmentedIntervalStudyResult result) throws IOException {
+                                             HicazAugmentedIntervalStudyResult result, ReferenceSystem referenceSystem) throws IOException {
         List<SequenceRow> spans = new ArrayList<>();
         List<SequenceRow> steps = new ArrayList<>();
         for (var direction : HicazPhraseDirection.values()) {
@@ -347,8 +383,8 @@ public final class SpecializedAnalysisDocxExporter {
                 int from = ascending ? i + 1 : 4 - i;
                 int to = ascending ? from + 1 : from - 1;
                 int lower = Math.min(from, to);
-                double reference = HicazTetrachordDegree.fromNumber(lower + 1).theoreticalHc()
-                        - HicazTetrachordDegree.fromNumber(lower).theoreticalHc();
+                double reference = result.referenceHc(HicazTetrachordDegree.fromNumber(lower + 1))
+                        - result.referenceHc(HicazTetrachordDegree.fromNumber(lower));
                 double general = result.transitions().stream()
                         .filter(value -> value.included() && value.direction() == direction
                                 && value.lowerDegree() == lower)
@@ -362,8 +398,8 @@ public final class SpecializedAnalysisDocxExporter {
             }
             double span = sequences.stream().mapToDouble(p ->
                     intervalWidth(p.events().getFirst(), p.events().getLast())).average().orElse(Double.NaN);
-            double reference = HicazTetrachordDegree.DEGREE_4.theoreticalHc()
-                    - HicazTetrachordDegree.DEGREE_1.theoreticalHc();
+            double reference = result.referenceHc(HicazTetrachordDegree.DEGREE_4)
+                    - result.referenceHc(HicazTetrachordDegree.DEGREE_1);
             spans.add(new SequenceRow(name, ascending ? "1→4" : "4→1",
                     reference, generalSum, span, sequences.size()));
         }
@@ -385,21 +421,21 @@ public final class SpecializedAnalysisDocxExporter {
                 "The general sum combines three means from potentially different sets of transitions. The ordered measurement uses the two endpoints of each 1→2→3→4 or 4→3→2→1 sequence, then averages the widths by direction.",
                 "Genel toplam, farklı geçiş kümelerinden gelebilen üç ortalamayı toplar. Sıralı dörtlü ölçümü her 1→2→3→4 veya 4→3→2→1 dizisinin iki ucunu kullanır ve genişlikleri yönlere göre ortalar."));
         sequenceTable(document, spans, spanGeneral, spanLabel);
-        paragraph(document, describeSequenceRows(spans));
+        paragraph(document, describeSequenceRows(spans, referenceSystem));
         addPicture(document, sequenceChart(spans, spanTitle, spanGeneral, spanLabel), spanTitle, true);
-        paragraph(document, describeSequenceChart(spans));
+        paragraph(document, describeSequenceChart(spans, referenceSystem));
 
         heading(document, stepTitle, 1);
         paragraph(document, t("report.hicaz.stepGuide",
                 "The ordered adjacent intervals use the same four pitch events in each sequence. Adding the three unrounded means in either direction gives the corresponding ordered four-degree mean. The general mean uses all accepted transitions for the specified pair and direction. n is the number of ordered sequences.",
                 "Sıralı ikili aralıklar her dizide aynı dört perde olayından ölçülür. Her yöndeki üç aralığın yuvarlanmamış ortalamaları toplandığında sıralı dörtlü ortalaması elde edilir. Genel ortalama, ilgili ikilinin o yöndeki tüm geçerli geçişlerini kullanır. n, sıralı dörtlü sayısıdır."));
         sequenceTable(document, steps, stepGeneral, stepLabel);
-        paragraph(document, describeSequenceRows(steps));
+        paragraph(document, describeSequenceRows(steps, referenceSystem));
         addPicture(document, sequenceChart(steps, stepTitle, stepGeneral, stepLabel), stepTitle, true);
-        paragraph(document, describeSequenceChart(steps));
+        paragraph(document, describeSequenceChart(steps, referenceSystem));
     }
 
-    private static String describeSequenceRows(List<SequenceRow> rows) {
+    private static String describeSequenceRows(List<SequenceRow> rows, ReferenceSystem referenceSystem) {
         List<String> statements = new ArrayList<>();
         for (SequenceRow value : rows) {
             if (!finite(value.ordered())) {
@@ -408,23 +444,23 @@ public final class SpecializedAnalysisDocxExporter {
                         "{0} için geçerli sıralı dörtlü bulunmadı.", value.label()));
                 continue;
             }
-            statements.add(t("report.hicaz.sequenceFinding",
+            statements.add(systemText(referenceSystem, t("report.hicaz.sequenceFinding",
                     "{0} measures {1} Hc in {2} ordered sequences. The AEU reference is {3} Hc and the difference is {4} Hc.",
                     "{0} için {2} sıralı dörtlüde ortalama {1} Hc ölçüldü. AEU referansı {3} Hc ve fark {4} Hc.",
                     value.label(), number(value.ordered(), 2), Integer.toString(value.count()),
-                    number(value.reference(), 2), signed(value.ordered() - value.reference(), 2)));
+                    number(value.reference(), 2), signed(value.ordered() - value.reference(), 2))));
         }
         return String.join(" ", statements);
     }
 
-    private static String describeSequenceChart(List<SequenceRow> rows) {
+    private static String describeSequenceChart(List<SequenceRow> rows, ReferenceSystem referenceSystem) {
         var narrowest = rows.stream().filter(row -> finite(row.ordered()) && row.ordered() < row.reference())
                 .min(Comparator.comparingDouble(row -> row.ordered() - row.reference()));
         var widest = rows.stream().filter(row -> finite(row.ordered()) && row.ordered() > row.reference())
                 .max(Comparator.comparingDouble(row -> row.ordered() - row.reference()));
-        String description = t("report.hicaz.chartReadout",
+        String description = systemText(referenceSystem, t("report.hicaz.chartReadout",
                 "The patterned light bars show the AEU reference. The medium bars show general values and the darker bars show ordered measurements. Bar length represents width in Hc.",
-                "Açık taralı çubuklar AEU referansını, orta tondakiler genel değerleri ve daha koyu olanlar sıralı ölçümleri gösterir. Çubuk uzunluğu Hc cinsinden aralık genişliğidir.");
+                "Açık taralı çubuklar AEU referansını, orta tondakiler genel değerleri ve daha koyu olanlar sıralı ölçümleri gösterir. Çubuk uzunluğu Hc cinsinden aralık genişliğidir."));
         if (narrowest.isPresent()) {
             var row = narrowest.orElseThrow();
             description += " " + t("report.hicaz.maxNarrowing", "The greatest narrowing is {0}, by {1} Hc.",
@@ -544,8 +580,8 @@ public final class SpecializedAnalysisDocxExporter {
     }
 
     private static void hicazComparisons(XWPFDocument document,
-                                         HicazAugmentedIntervalStudyResult result) throws IOException {
-        heading(document, t("report.hicaz.comparison", "Directional comparison with the AEU reference", "Yönlere göre AEU referans karşılaştırması"), 1);
+                                         HicazAugmentedIntervalStudyResult result, ReferenceSystem referenceSystem) throws IOException {
+        heading(document, systemText(referenceSystem, t("report.hicaz.comparison", "Directional comparison with the AEU reference", "Yönlere göre AEU referans karşılaştırması")), 1);
         paragraph(document, t("report.hicaz.comparisonMethod",
                 "Degree positions are measured from the fixed tonic. Intervals use the ratio of the two neighbouring events. Complete and partial paths have separate samples.",
                 "Derece konumları sabit karara göredir. Aralıklar iki komşu olayın frekans oranından hesaplanır. Tam ve kısmi yolların örnekleri ayrı gösterilir."));
@@ -560,15 +596,15 @@ public final class SpecializedAnalysisDocxExporter {
                         .flatMap(phrase -> phrase.events().stream()).distinct().toList();
                 List<Comparison> degrees = new ArrayList<>();
                 for (var degree : HicazTetrachordDegree.values()) {
-                    degrees.add(new Comparison(Integer.toString(degree.number()), degree.theoreticalHc(),
+                    degrees.add(new Comparison(Integer.toString(degree.number()), result.referenceHc(degree),
                             events.stream().filter(event -> event.degree() == degree)
                                     .mapToDouble(HicazDegreeEvent::observedRelativeHc).sorted().toArray()));
                 }
                 List<Comparison> intervals = new ArrayList<>();
                 for (int lower = 1; lower <= 3; lower++) {
                     int first = lower;
-                    double reference = HicazTetrachordDegree.fromNumber(lower + 1).theoreticalHc()
-                            - HicazTetrachordDegree.fromNumber(lower).theoreticalHc();
+                    double reference = result.referenceHc(HicazTetrachordDegree.fromNumber(lower + 1))
+                            - result.referenceHc(HicazTetrachordDegree.fromNumber(lower));
                     intervals.add(new Comparison(lower + "–" + (lower + 1), reference,
                             result.transitions().stream().filter(HicazAugmentedIntervalStudyResult.Transition::included)
                                     .filter(value -> value.direction() == direction && value.completeTetrachord() == complete
@@ -579,7 +615,7 @@ public final class SpecializedAnalysisDocxExporter {
                 heading(document, group, 2);
                 if (!complete) paragraph(document, t("report.hicaz.partialPathDefinition", "The Other degree paths group includes short paths and paths that skip a degree. Interval averages use observed adjacent transitions that meet the analysis criteria.", "Sırasız Dörtlü grubu, dört dereceyi sırayla tamamlamayan kısa dizileri ve derece atlayan yolları kapsar. Aralık ortalamalarına ölçüm ölçütlerini karşılayan komşu geçişler girer."));
                 addPicture(document, hicazComparisonChart(group, degrees, intervals), group);
-                paragraph(document, t("report.hicaz.profileChartNotes", "Squares and dashed lines show AEU reference values. Circles and solid lines show measured means. Each label gives the value in Hc. The left panel shows degree positions from the confirmed frequency. The right panel shows adjacent interval widths. The measured line breaks where no accepted measurement exists.", "Kareler ve kesikli çizgiler AEU referansını, daireler ve düz çizgiler ölçülen ortalamayı gösterir. Her etikette Hc değeri yazılıdır. Sol panel onaylanan frekansa göre derece konumlarını, sağ panel komşu aralık genişliklerini verir. Geçerli ölçüm olmadığı yerde ortalama çizgisi kesilir."));
+                paragraph(document, systemText(referenceSystem, t("report.hicaz.profileChartNotes", "Squares and dashed lines show AEU reference values. Circles and solid lines show measured means. Each label gives the value in Hc. The left panel shows degree positions from the confirmed frequency. The right panel shows adjacent interval widths. The measured line breaks where no accepted measurement exists.", "Kareler ve kesikli çizgiler AEU referansını, daireler ve düz çizgiler ölçülen ortalamayı gösterir. Her etikette Hc değeri yazılıdır. Sol panel onaylanan frekansa göre derece konumlarını, sağ panel komşu aralık genişliklerini verir. Geçerli ölçüm olmadığı yerde ortalama çizgisi kesilir.")));
                 List<String[]> rows = new ArrayList<>();
                 for (Comparison value : java.util.stream.Stream.concat(degrees.stream(), intervals.stream()).toList()) {
                     rows.add(row(value.label(), Integer.toString(value.count()), number(value.reference(), 2),
@@ -700,7 +736,7 @@ public final class SpecializedAnalysisDocxExporter {
     }
 
     private static void hicazPhrases(XWPFDocument document,
-                                     HicazAugmentedIntervalStudyResult result) {
+                                     HicazAugmentedIntervalStudyResult result, ReferenceSystem referenceSystem) {
         heading(document, t("report.hicaz.detectedPhrases", "Detected directional phrases", "Tespit edilen yönsel cümleler"), 1);
         List<String[]> rows = result.phrases().stream().map(value -> row(
                 Integer.toString(value.index()), directionLabel(value.direction()), value.pathLabel(),
@@ -723,11 +759,11 @@ public final class SpecializedAnalysisDocxExporter {
                         : localizedReason(value.auditReason()))).toList();
         table(document, new String[]{"#", t("report.phrase", "Phrase", "Cümle"), t("report.direction", "Direction", "Yön"),
                 t("report.time", "Time", "Zaman"), t("report.observedInterval", "Observed interval C/Hc", "Gözlenen aralık C/Hc"),
-                t("report.deviationFrom12Hc", "Deviation from 12 Hc", "12 Hc'den sapma"),
+                systemText(referenceSystem, t("report.deviationFrom12Hc", "Deviation from 12 Hc", "12 Hc'den sapma")),
                 t("report.confidence", "Confidence", "Güven"), t("report.status", "Status", "Durum")}, intervalRows);
-        paragraph(document, t("report.hicaz.directTableNotes",
+        paragraph(document, systemText(referenceSystem, t("report.hicaz.directTableNotes",
                 "Each row links a measured middle interval to its source phrase and shows its width relative to the 12 Hc reference.",
-                "Her satır ölçülen 2↔3 aralığını kaynak cümlesiyle eşleştirir ve 12 Hc referansına göre genişliğini gösterir."));
+                "Her satır ölçülen 2↔3 aralığını kaynak cümlesiyle eşleştirir ve 12 Hc referansına göre genişliğini gösterir.")));
         heading(document, t("report.hicaz.transitionAudit", "Adjacent transition endpoints",
                 "Komşu geçişlerin uç olayları"), 2);
         paragraph(document, t("report.hicaz.transitionRule",

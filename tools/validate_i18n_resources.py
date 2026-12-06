@@ -69,6 +69,7 @@ def main() -> int:
     )
     identical_allowed = {
         "about.version", "report.interpretation.groupEvidence", "source.details",
+        "report.hicaz.aeu",  # Proper name and numerical reference are shared.
     }
     explicit_literal = {
         key for key in base

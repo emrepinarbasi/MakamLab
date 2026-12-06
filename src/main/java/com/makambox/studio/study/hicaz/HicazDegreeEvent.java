@@ -19,7 +19,8 @@ public record HicazDegreeEvent(
         boolean included,
         String auditReason,
         double stabilityCent,
-        RegisterEvidence registerEvidence
+        RegisterEvidence registerEvidence,
+        double theoreticalRelativeCent
 ) {
     public HicazDegreeEvent {
         if (index < 1) throw new IllegalArgumentException("index must be positive");
@@ -42,8 +43,7 @@ public record HicazDegreeEvent(
         }
     }
 
-    public double theoreticalRelativeCent() { return degree.theoreticalCent(); }
-    public double theoreticalRelativeHc() { return degree.theoreticalHc(); }
+    public double theoreticalRelativeHc() { return theoreticalRelativeCent / AnalysisConfig.COMMA_CENT; }
     public double observedRelativeHc() { return observedRelativeCent / AnalysisConfig.COMMA_CENT; }
     public double deviationHc() { return deviationCent / AnalysisConfig.COMMA_CENT; }
     public boolean pest() { return deviationCent < -1.0e-9; }

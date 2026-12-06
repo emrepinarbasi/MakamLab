@@ -57,19 +57,20 @@ public final class ProfileSelectionReportPropagationRegressionTest {
         FrozenReport all = freeze(FirstFourProfileSelection.allProfiles());
         List<String> allNames = new ArrayList<>(CORE);
         allNames.addAll(OPTIONAL);
+        allNames.addAll(FirstFourProfileReferenceCatalog.ekmelilyDisplayNames());
         check(all.names().equals(allNames),
-                "all-profiles audit must preserve the exact thirteen-name catalogue order");
+                "all-profiles audit must preserve the exact extended catalogue order");
         BufferedImage chart = new AcademicStudyCharts().profileRanking(all.document());
         int expectedHeight = Math.max(720, 125 + allNames.size() * 62 + 100);
         check(chart.getHeight() == expectedHeight,
                 "profile chart must grow to display all selected rows instead of truncating at eight");
-        String allText = exportText(all.document(), directory.resolve("all-thirteen.docx"));
+        String allText = exportText(all.document(), directory.resolve("all-profiles.docx"));
         assertContainsExactly(allText, allNames, List.of(),
-                "all thirteen selected profiles must survive into the DOCX tables");
+                "all selected profiles must survive into the DOCX tables");
 
         check(FirstFourProfileReferenceCatalog.coreDisplayNames().equals(CORE),
                 "the five required display names and diacritics must remain exact");
-        check(FirstFourProfileReferenceCatalog.optionalDisplayNames().equals(OPTIONAL),
+        check(FirstFourProfileReferenceCatalog.optionalDisplayNames().subList(0, OPTIONAL.size()).equals(OPTIONAL),
                 "the eight optional display names and diacritics must remain exact");
         System.out.println("PROFILE_SELECTION_REPORT_PROPAGATION_OK " + directory);
     }

@@ -28,6 +28,10 @@ LANGUAGES = [
 
 
 BASE = {
+    "theory.chooseSystem": "Choose a reference system",
+    "theory.openModule": "Open analysis",
+    "field.ekmelilyProfile": "Scale / Key signature",
+    "result.reference.paths": "{0} ascending, {1} descending • {2} direct 2↔3 transitions",
     "report.hicaz.pitchSpreadAudit": "Pitch spread is too wide for primary statistics",
     "report.hicaz.shortEndpoint": "Transition endpoint is shorter than 60 ms",
     "report.hicaz.transitionGapAudit": "Transition endpoints fail the adjacency timing criterion",

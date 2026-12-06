@@ -166,8 +166,8 @@ public final class DocxStudyReportExporter {
 
     private static String coverTitle(AcademicStudyDocument report) {
         if (report.directionalSegahAnalysis()) {
-            return t("report.title.directionalSegah", "{0} Makam\nAscending–Descending Segâh Usage Analysis",
-                    "{0} Makamında\nİnici-Çıkıcı Segâh Kullanım Analizi", report.theory().makamName());
+            return directionalText(report, t("report.title.directionalSegah", "{0} Makam\nAscending–Descending Segâh Usage Analysis",
+                    "{0} Makamında\nİnici-Çıkıcı Segâh Kullanım Analizi", report.theory().makamName()));
         }
         if (report.theory().intervalAnalysis()) {
             return t("report.title.interval", "{0} Makam\n{1} Analysis",
@@ -370,56 +370,70 @@ public final class DocxStudyReportExporter {
                 10, false, MUTED, 3, 6);
     }
 
+    private static String directionalText(AcademicStudyDocument report, String text) {
+        if (report.theory().referenceSystem().startsWith("Arel_Ezgi_Uzdilek")) return text;
+        String target = report.theory().targetNote();
+        return text.replace("Dügâh ve Bûselik", report.theory().lowerBoundaryNote() + " ve " + report.theory().upperBoundaryNote())
+                .replace("Dügâh and Bûselik", report.theory().lowerBoundaryNote() + " and " + report.theory().upperBoundaryNote())
+                .replace("Dügâh ile Bûselik", report.theory().lowerBoundaryNote() + " ile " + report.theory().upperBoundaryNote())
+                .replace("Dügâh", report.theory().tonicNote())
+                .replace("Çargâh", "3").replace("Nevâ", "4")
+                .replace("Segâh", target);
+    }
+
     private void theorySection(XWPFDocument document, AcademicStudyDocument report) throws IOException {
         if (report.directionalSegahAnalysis()) {
-            heading(document, section("3", "report.segahReferenceArea",
-                    "Segâh reference and candidate region", "Segâh referansı ve aday alanı"), 1);
+            heading(document, directionalText(report, section("3", "report.segahReferenceArea",
+                    "Segâh reference and candidate region", "Segâh referansı ve aday alanı")), 1);
             paragraph(document,
-                    t("report.prose.directionalTheory",
+                    directionalText(report, t("report.prose.directionalTheory",
                             "This analysis uses Segâh as the measurement centre. It first finds candidate sounds between Dügâh and Bûselik, excluding the boundary pitches themselves. It then checks each candidate's proximity to Segâh and whether a motion toward Dügâh occurs before or after it.",
-                            "Bu analizde ölçümün merkezi Segâh perdesidir. Program önce Dügâh ile Bûselik arasında kalan sesleri aday olarak bulur; Dügâh ve Bûselik sınırlarının kendisini aday saymaz. Ardından her adayın Segâh'a ne kadar yakın olduğunu ve adaydan önce ya da sonra Dügâh yönünde bir hareket bulunup bulunmadığını denetler."),
+                            "Bu analizde ölçümün merkezi Segâh perdesidir. Program önce Dügâh ile Bûselik arasında kalan sesleri aday olarak bulur; Dügâh ve Bûselik sınırlarının kendisini aday saymaz. Ardından her adayın Segâh'a ne kadar yakın olduğunu ve adaydan önce ya da sonra Dügâh yönünde bir hareket bulunup bulunmadığını denetler.")),
                     10, false, INK, 0, 6);
+            if (!report.theory().referenceSystem().startsWith("Arel_Ezgi_Uzdilek")) {
+                paragraph(document, report.theory().referenceSystem(), 10, false, MUTED, 0, 6);
+            }
             table(document, new String[][]{
                     {t("report.makam", "Makam", "Makam"), report.theory().makamName()},
                     {t("report.tonic", "Tonic", "Karar perdesi"), report.theory().tonicNote() + " = "
                             + format(report.theory().tonicHz(), 6) + " Hz"},
-                    {t("report.segahReference", "Segâh reference", "Segâh referansı"), signed(report.theory().targetRelativeCent(), 4)
+                    {directionalText(report, t("report.segahReference", "Segâh reference", "Segâh referansı")), signed(report.theory().targetRelativeCent(), 4)
                             + " C / " + signed(report.theory().targetRelativeHc(), 4) + " Hc / "
                             + format(report.theory().targetHz(), 4) + " Hz"},
                     {t("report.candidateArea", "Candidate region", "Aday alanı"), report.theory().lowerBoundaryNote()
                             + " < F0 < " + report.theory().upperBoundaryNote() + "; "
                             + t("report.boundariesExcluded", "both boundaries excluded", "iki sınır da hariç")},
                     {t("report.signMeaning", "Meaning of the sign", "İşaretin anlamı"),
-                            t("report.segahSignMeaning", "Negative deviation = flatter than the Segâh reference; positive deviation = sharper",
-                                    "Negatif sapma = Segâh referansından pest; pozitif sapma = dik/tiz")},
+                            directionalText(report, t("report.segahSignMeaning", "Negative deviation = flatter than the Segâh reference; positive deviation = sharper",
+                                    "Negatif sapma = Segâh referansından pest; pozitif sapma = dik/tiz"))},
                     {t("report.ascendingEvidence", "Ascending evidence", "Çıkıcı kanıt"),
-                            t("report.segahAscendingEvidence", "Dügâh→Segâh is sufficient; confidence rises when Çargâh and Nevâ continue in the same direction",
-                                    "Dügâh→Segâh yeterlidir; Çargâh ve Nevâ aynı yönde görülürse güven artar")},
+                            directionalText(report, t("report.segahAscendingEvidence", "Dügâh→Segâh is sufficient; confidence rises when Çargâh and Nevâ continue in the same direction",
+                                    "Dügâh→Segâh yeterlidir; Çargâh ve Nevâ aynı yönde görülürse güven artar"))},
                     {t("report.descendingEvidence", "Descending evidence", "İnici kanıt"),
-                            t("report.segahDescendingEvidence", "Segâh→Dügâh is sufficient; confidence rises when Çargâh and Nevâ precede it",
-                                    "Segâh→Dügâh yeterlidir; önce Çargâh ve Nevâ görülürse güven artar")},
-                    {t("report.sustain", "Sustain", "Kalış"), t("report.segahSustainDefinition",
+                            directionalText(report, t("report.segahDescendingEvidence", "Segâh→Dügâh is sufficient; confidence rises when Çargâh and Nevâ precede it",
+                                    "Segâh→Dügâh yeterlidir; önce Çargâh ve Nevâ görülürse güven artar"))},
+                    {t("report.sustain", "Sustain", "Kalış"), directionalText(report, t("report.segahSustainDefinition",
                             "A long and stable Segâh without a clear directional path",
-                            "Belirgin yön yolu olmadan uzun ve kararlı Segâh")},
+                            "Belirgin yön yolu olmadan uzun ve kararlı Segâh"))},
                     {t("report.hcConversion", "53-Hc conversion", "53-Hc dönüşümü"), "1 Hc = 1200/53 = "
                             + format(AcademicStudyDocument.HC_CENT, 6) + " C"}
             }, new int[]{31, 69}, false);
-            heading(document, t("report.segahAscendingPositions", "Segâh positions in ascending phrases",
-                    "Çıkıcı cümlelerde Segâh konumları"), 2);
+            heading(document, directionalText(report, t("report.segahAscendingPositions", "Segâh positions in ascending phrases",
+                    "Çıkıcı cümlelerde Segâh konumları")), 2);
             image(document, charts.directionalSegahClassification(report, "Çıkıcı"),
                     "segah-cikici-konumlari.png", 6.35);
-            heading(document, t("report.segahDescendingPositions", "Segâh positions in descending phrases",
-                    "İnici cümlelerde Segâh konumları"), 2);
+            heading(document, directionalText(report, t("report.segahDescendingPositions", "Segâh positions in descending phrases",
+                    "İnici cümlelerde Segâh konumları")), 2);
             image(document, charts.directionalSegahClassification(report, "İnici"),
                     "segah-inici-konumlari.png", 6.35);
-            heading(document, t("report.segahSustainedPositions", "Positions of direct Segâh sustains",
-                    "Doğrudan Segâh kalışlarının konumları"), 2);
+            heading(document, directionalText(report, t("report.segahSustainedPositions", "Positions of direct Segâh sustains",
+                    "Doğrudan Segâh kalışlarının konumları")), 2);
             image(document, charts.directionalSegahClassification(report, "Segâh kalışı"),
                     "segah-kalis-konumlari.png", 6.35);
             paragraph(document,
-                    t("report.prose.directionalCharts",
+                    directionalText(report, t("report.prose.directionalCharts",
                             "The three charts are independent: the first shows only ascending phrases, the second only descending phrases, and the third only direct Segâh sustains. The shaded region is the same candidate-search area in each chart; the entire region is not automatically treated as Segâh. The turquoise line marks the theoretical Segâh centre, and coloured points mark the accepted merged musical usages in the relevant group.",
-                            "Üç grafik birbirinden bağımsızdır: birincisi yalnız çıkıcı cümleleri, ikincisi yalnız inici cümleleri, üçüncüsü yalnız doğrudan Segâh kalışlarını gösterir. Her grafikteki boyalı alan aynı aday tarama alanıdır; bu alanın tamamı otomatik olarak Segâh kabul edilmez. Turkuaz çizgi Segâh'ın kuramsal merkezini, renkli noktalar ise ilgili grupta kabul edilen birleştirilmiş müziksel kullanımları gösterir."),
+                            "Üç grafik birbirinden bağımsızdır: birincisi yalnız çıkıcı cümleleri, ikincisi yalnız inici cümleleri, üçüncüsü yalnız doğrudan Segâh kalışlarını gösterir. Her grafikteki boyalı alan aynı aday tarama alanıdır; bu alanın tamamı otomatik olarak Segâh kabul edilmez. Turkuaz çizgi Segâh'ın kuramsal merkezini, renkli noktalar ise ilgili grupta kabul edilen birleştirilmiş müziksel kullanımları gösterir.")),
                     10, false, INK, 6, 6);
             return;
         }
@@ -586,7 +600,7 @@ public final class DocxStudyReportExporter {
         paragraph(document, distributionInterpretation(report),
                 10, false, INK, 2, 7);
         heading(document, report.directionalSegahAnalysis()
-                ? t("report.segahUsageGroups", "Segâh usage groups", "Segâh kullanım grupları")
+                ? directionalText(report, t("report.segahUsageGroups", "Segâh usage groups", "Segâh kullanım grupları"))
                 : t("report.directionGroups", "Direction groups", "Yön grupları"), 2);
         if (report.directionalSegahAnalysis()) {
             directionalGroupTable(document, report);
@@ -753,9 +767,9 @@ public final class DocxStudyReportExporter {
 
     private void directionalGroupTable(XWPFDocument document, AcademicStudyDocument report) {
         paragraph(document,
-                t("report.prose.directionalGroupStats",
+                directionalText(report, t("report.prose.directionalGroupStats",
                         "The mean shows the overall tendency of all events; the median is the typical middle event after sorting; and the duration-weighted mean gives more weight to longer Segâh performances. Smaller standard deviation and MAD indicate more similar performances, while larger values indicate greater variability.",
-                        "Ortalama, bütün olayların toplam eğilimini; medyan, değerler sıralandığında ortada kalan tipik olayı; süre ağırlıklı ortalama ise uzun duyulan Segâh basışlarına daha fazla ağırlık veren sonucu gösterir. Standart sapma ve MAD küçüldükçe basışlar birbirine daha yakın, büyüdükçe daha değişkendir."),
+                        "Ortalama, bütün olayların toplam eğilimini; medyan, değerler sıralandığında ortada kalan tipik olayı; süre ağırlıklı ortalama ise uzun duyulan Segâh basışlarına daha fazla ağırlık veren sonucu gösterir. Standart sapma ve MAD küçüldükçe basışlar birbirine daha yakın, büyüdükçe daha değişkendir.")),
                 9.5, false, MUTED, 1, 5);
         List<String[]> rows = new ArrayList<>();
         rows.add(new String[]{t("report.usage", "Usage", "Kullanım"), "n",
@@ -770,7 +784,7 @@ public final class DocxStudyReportExporter {
                     : report.measurableEvents().stream().filter(AcademicStudyDocument.Event::included)
                     .filter(value -> value.direction().equals(label)).toList();
             AcademicStudyDocument.Statistics statistics = AcademicStudyDocument.Statistics.from(values);
-            rows.add(new String[]{dynamicLabel(label), Integer.toString(statistics.count()),
+            rows.add(new String[]{directionalText(report, dynamicLabel(label)), Integer.toString(statistics.count()),
                     cHc(statistics.meanCent()), cHc(statistics.medianCent()),
                     cHc(statistics.weightedMeanCent()),
                     format(statistics.standardDeviationCent(), 2) + " / "

@@ -34,9 +34,11 @@ public record MakamStudyContext(
         UssakSegahDirectionalStudyResult directionalSegahStudy,
         HicazAugmentedIntervalStudyResult hicazStudy,
         PitchPairGlissandoStudyResult glissandoStudy,
-        FirstFourProfileSelection firstFourProfileSelection
+        FirstFourProfileSelection firstFourProfileSelection,
+        TheoryCatalog theory, TheoryCatalog.Note directionalLower, TheoryCatalog.Note directionalUpper
 ) {
     public MakamStudyContext {
+        if (theory == null) theory = TheoryCatalog.loadDefault();
         frames = List.copyOf(frames);
         allPitchEvents = List.copyOf(allPitchEvents);
         targetPitchEvents = List.copyOf(targetPitchEvents);
@@ -50,6 +52,25 @@ public record MakamStudyContext(
             throw new IllegalArgumentException(
                     "Report tonic must equal the immutable analysis tonic");
         }
+    }
+
+    public MakamStudyContext(Path sourcePath, AudioData audio, List<PitchFrame> frames,
+                             AnalysisReport report, List<PitchEvent> allPitchEvents,
+                             List<PitchEvent> targetPitchEvents, TheoryCatalog.Makam makam,
+                             MakamAnalysisMode analysisMode, TheoryCatalog.Note target,
+                             TheoryCatalog.Note lowerBoundary, TheoryCatalog.Note upperBoundary,
+                             double tonicHertz, String tonicMethod,
+                             double tonicStartSeconds, double tonicEndSeconds,
+                             double tonicConfidence,
+                             UssakSegahDirectionalStudyResult directionalSegahStudy,
+                             HicazAugmentedIntervalStudyResult hicazStudy,
+                             PitchPairGlissandoStudyResult glissandoStudy,
+                             FirstFourProfileSelection selection) {
+        this(sourcePath, audio, frames, report, allPitchEvents, targetPitchEvents,
+                makam, analysisMode, target, lowerBoundary, upperBoundary,
+                tonicHertz, tonicMethod, tonicStartSeconds, tonicEndSeconds,
+                tonicConfidence, directionalSegahStudy, hicazStudy, glissandoStudy,
+                selection, null, null, null);
     }
 
     /** Compatibility hand-off using the six-profile product default. */
@@ -68,6 +89,6 @@ public record MakamStudyContext(
                 makam, analysisMode, target, lowerBoundary, upperBoundary,
                 tonicHertz, tonicMethod, tonicStartSeconds, tonicEndSeconds,
                 tonicConfidence, directionalSegahStudy, hicazStudy, glissandoStudy,
-                FirstFourProfileSelection.defaults());
+                FirstFourProfileSelection.defaults(), null, null, null);
     }
 }

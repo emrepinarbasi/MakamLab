@@ -3,6 +3,8 @@ package com.makambox.studio.ui;
 import com.makambox.studio.i18n.I18n;
 import com.makambox.studio.i18n.LocalizationService;
 import com.makambox.studio.study.FirstFourProfilePreferences;
+import com.makambox.studio.study.FirstFourProfileReferenceCatalog;
+import com.makambox.studio.theory.ReferenceSystem;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -102,7 +104,12 @@ public final class MakamProfileSettingsDialog extends JDialog {
         list.add(Box.createVerticalStrut(14));
         addSectionHeading(list, text("settings.firstFour.optional", "Optional profiles"));
         Set<String> enabled = new LinkedHashSet<>(preferences.enabledOptionalDisplayNames());
+        var ekmelilyNames = FirstFourProfileReferenceCatalog.ekmelilyDisplayNames();
         for (String name : preferences.optionalDisplayNames()) {
+            if (name.equals(ekmelilyNames.getFirst())) {
+                list.add(Box.createVerticalStrut(14));
+                addSectionHeading(list, ReferenceSystem.EKMELILY.toString());
+            }
             JCheckBox box = new JCheckBox(name, enabled.contains(name));
             optionalBoxes.put(name, box);
             list.add(box);
