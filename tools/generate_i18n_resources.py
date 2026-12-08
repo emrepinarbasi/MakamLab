@@ -28,6 +28,9 @@ LANGUAGES = [
 
 
 BASE = {
+    "field.directionalChartStep": "Chart step",
+    "theory.directional.openRange": "{0} ≤ F0 ≤ {1} (boundaries included)",
+    "action.clearTonicSelection": "Clear selection",
     "theory.chooseSystem": "Choose a reference system",
     "theory.openModule": "Open analysis",
     "field.ekmelilyProfile": "Scale / Key signature",
@@ -51,7 +54,7 @@ BASE = {
     "module.glissando": "Glissando Analysis",
     "home.selectStudy": "Select an analysis module",
     "home.pitch.description": "Analyze one pitch or an open interval between two pitches.",
-    "home.directional.description": "Compare ascending, descending and sustained uses of the reference pitch.",
+    "home.directional.description": "Analyze rising, falling and level pitch events between two selected pitches.",
     "home.augmented.description": "Measure the second and third degrees that form an augmented interval.",
     "home.glissando.description": "Measure ascending and descending glissandi between two selected pitches.",
     "card.recording": "1. Recording",
@@ -403,7 +406,7 @@ BASE = {
     "status.loadingEditedAudio": "Loading edited audio…",
     "status.result.single": "Single-pitch analysis complete",
     "status.result.between": "Between-pitches analysis complete",
-    "status.result.directional": "Directional analysis complete",
+    "status.result.directional": "{0} pitch events in the selected interval",
     "status.result.hicaz": "Augmented-interval analysis complete",
     "status.result.glissando": "Glissando analysis complete",
     "validation.reportHandler": "The report service is not available.",

@@ -35,9 +35,11 @@ public record MakamStudyContext(
         HicazAugmentedIntervalStudyResult hicazStudy,
         PitchPairGlissandoStudyResult glissandoStudy,
         FirstFourProfileSelection firstFourProfileSelection,
-        TheoryCatalog theory, TheoryCatalog.Note directionalLower, TheoryCatalog.Note directionalUpper
+        TheoryCatalog theory, TheoryCatalog.Note directionalLower, TheoryCatalog.Note directionalUpper,
+        double directionalChartStepHc
 ) {
     public MakamStudyContext {
+        if (directionalChartStepHc != 1.0) directionalChartStepHc = .5;
         if (theory == null) theory = TheoryCatalog.loadDefault();
         frames = List.copyOf(frames);
         allPitchEvents = List.copyOf(allPitchEvents);
@@ -52,6 +54,19 @@ public record MakamStudyContext(
             throw new IllegalArgumentException(
                     "Report tonic must equal the immutable analysis tonic");
         }
+    }
+
+    public MakamStudyContext(Path sourcePath, AudioData audio, List<PitchFrame> frames,
+                             AnalysisReport report, List<PitchEvent> allPitchEvents, List<PitchEvent> targetPitchEvents,
+                             TheoryCatalog.Makam makam, MakamAnalysisMode mode, TheoryCatalog.Note target,
+                             TheoryCatalog.Note lower, TheoryCatalog.Note upper, double tonicHertz,
+                             String tonicMethod, double start, double end, double confidence,
+                             UssakSegahDirectionalStudyResult directional, HicazAugmentedIntervalStudyResult hicaz,
+                             PitchPairGlissandoStudyResult glissando, FirstFourProfileSelection selection,
+                             TheoryCatalog theory, TheoryCatalog.Note directionalLower, TheoryCatalog.Note directionalUpper) {
+        this(sourcePath, audio, frames, report, allPitchEvents, targetPitchEvents, makam, mode, target,
+                lower, upper, tonicHertz, tonicMethod, start, end, confidence, directional,
+                hicaz, glissando, selection, theory, directionalLower, directionalUpper, .5);
     }
 
     public MakamStudyContext(Path sourcePath, AudioData audio, List<PitchFrame> frames,

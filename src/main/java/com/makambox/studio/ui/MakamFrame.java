@@ -19,17 +19,13 @@ import com.makambox.studio.model.GroupStatistics;
 import com.makambox.studio.model.PitchEvent;
 import com.makambox.studio.model.PitchFrame;
 import com.makambox.studio.model.PitchOccurrence;
+import com.makambox.studio.study.DirectionalIntervalStudy;
 import com.makambox.studio.study.IntervalEventTier;
 import com.makambox.studio.study.IntervalPitchNaming;
 import com.makambox.studio.study.PitchClassInterval;
 import com.makambox.studio.study.FirstFourProfilePreferences;
 import com.makambox.studio.study.FirstFourProfileSelection;
 import com.makambox.studio.study.SinglePitchStudyService;
-import com.makambox.studio.study.StudyStatistics;
-import com.makambox.studio.study.UssakSegahDirectionalAnalyzer;
-import com.makambox.studio.study.UssakSegahDirectionalStudyResult;
-import com.makambox.studio.study.UssakSegahEvent;
-import com.makambox.studio.study.UssakSegahUsageClass;
 import com.makambox.studio.study.glissando.GlissandoScopeMode;
 import com.makambox.studio.study.glissando.PitchPairGlissandoAnalyzer;
 import com.makambox.studio.study.glissando.PitchPairGlissandoRequest;
@@ -147,6 +143,7 @@ public final class MakamFrame extends JFrame {
     private final JComboBox<TheoryCatalog.Note> upperBoundaryBox = new JComboBox<>();
     private final JComboBox<TheoryCatalog.Note> directionalLowerBoundaryBox = new JComboBox<>();
     private final JComboBox<TheoryCatalog.Note> directionalUpperBoundaryBox = new JComboBox<>();
+    private final JComboBox<String> directionalChartStepBox = new JComboBox<>(new String[]{"0,5 Hc", "1 Hc"});
     private final JComboBox<TheoryCatalog.Note> glissandoLowerPitchBox = new JComboBox<>();
     private final JComboBox<TheoryCatalog.Note> glissandoUpperPitchBox = new JComboBox<>();
     private final CardLayout analysisSelectorLayout = new CardLayout();
@@ -197,6 +194,7 @@ public final class MakamFrame extends JFrame {
             "Son sesi karar olarak kullan"));
     private final JButton useSelectionTonicButton = button(localized("action.useSelectedTonic",
             "Seçili bölgeyi karar olarak kullan"));
+    private final JButton clearTonicSelectionButton = button(localized("action.clearTonicSelection", "Seçimi temizle"));
     private final JButton listenSelectionButton = button(localized("transport.playSelection",
             "Seçili bölgeyi oynat"));
     private final JButton pauseButton = button(localized("transport.pause", "Duraklat"));
@@ -213,7 +211,7 @@ public final class MakamFrame extends JFrame {
     private final ProgressEta progressEta = new ProgressEta();
     private final TargetEventTableModel eventModel = new TargetEventTableModel();
     private final JTable eventTable = new JTable(eventModel);
-    private final DirectionalSegahTableModel directionalEventModel = new DirectionalSegahTableModel();
+    private final DirectionalIntervalTableModel directionalEventModel = new DirectionalIntervalTableModel();
     private final JTable directionalEventTable = new JTable(directionalEventModel);
     private final HicazAugmentedIntervalResultsPanel hicazResultsPanel =
             new HicazAugmentedIntervalResultsPanel();
@@ -244,7 +242,7 @@ public final class MakamFrame extends JFrame {
     private List<PitchEvent> allPitchEvents = List.of();
     private List<PitchEvent> targetPitchEvents = List.of();
     private AnalysisReport report;
-    private UssakSegahDirectionalStudyResult directionalSegahStudy;
+    private DirectionalIntervalStudy directionalStudy;
     private HicazAugmentedIntervalStudyResult hicazStudy;
     private PitchPairGlissandoStudyResult glissandoStudy;
     private TonicEstimator.Estimate automaticTonic;
@@ -330,10 +328,11 @@ public final class MakamFrame extends JFrame {
                 selectedLowerBoundary(), selectedUpperBoundary(), analyzedTonicHertz,
                 localized(tonicMethodKey, tonicMethodFallback),
                 tonicStartSeconds, tonicEndSeconds, tonicConfidence,
-                directionalSegahStudy, hicazStudy, glissandoStudy,
+                null, hicazStudy, glissandoStudy,
                 analysisProfileSelection, theory,
                 directionalBounds == null ? null : directionalBounds.lower(),
-                directionalBounds == null ? null : directionalBounds.upper());
+                directionalBounds == null ? null : directionalBounds.upper(),
+                directionalChartStepBox.getSelectedIndex() == 1 ? 1.0 : .5);
     }
 
     private void configureModels() {
@@ -403,6 +402,7 @@ public final class MakamFrame extends JFrame {
         });
         useAutomaticTonicButton.addActionListener(event -> confirmAutomaticTonic());
         useSelectionTonicButton.addActionListener(event -> confirmSelectedTonic());
+        clearTonicSelectionButton.addActionListener(event -> clearTonicSelection());
         listenSelectionButton.addActionListener(event -> listenSelection());
         pauseButton.addActionListener(event -> togglePause());
         waveEditorButton.addActionListener(event -> openWaveEditor());
@@ -434,9 +434,9 @@ public final class MakamFrame extends JFrame {
                     || audio == null) return;
             int modelRow = directionalEventTable.convertRowIndexToModel(
                     directionalEventTable.getSelectedRow());
-            UssakSegahEvent value = directionalEventModel.row(modelRow);
-            editorPanel.setTimeWindow(Math.max(0.0, value.measurement().startSeconds() - 1.0),
-                    Math.min(audio.durationSeconds(), value.measurement().endSeconds() + 1.0));
+            var value = directionalEventModel.row(modelRow);
+            editorPanel.setTimeWindow(Math.max(0.0, value.start() - 1.0),
+                    Math.min(audio.durationSeconds(), value.end() + 1.0));
         });
     }
 
@@ -595,6 +595,7 @@ public final class MakamFrame extends JFrame {
         wordButton.setText(localized("action.createReport", "Rapor oluştur…"));
         useAutomaticTonicButton.setText(localized("action.useLastTonic",
                 "Son sesi karar olarak kullan"));
+        clearTonicSelectionButton.setText(localized("action.clearTonicSelection", "Seçimi temizle"));
         useSelectionTonicButton.setText(localized("action.useSelectedTonic",
                 "Seçili bölgeyi karar olarak kullan"));
         listenSelectionButton.setToolTipText(localized("transport.playSelection",
@@ -647,7 +648,7 @@ public final class MakamFrame extends JFrame {
             entry.getValue().setText(switch (entry.getKey()) {
                 case "ASCENDING" -> localized("report.ascending", "Çıkıcı");
                 case "DESCENDING" -> localized("report.descending", "İnici");
-                case "HOLD" -> localized("report.sustained", "Segâh kalışı");
+                case "HOLD" -> localized("direction.interval.level", "Durağan / karma");
                 default -> localized("report.all", "Tümü");
             });
         }
@@ -659,7 +660,7 @@ public final class MakamFrame extends JFrame {
         eventModel.fireTableStructureChanged();
         directionalEventModel.fireTableStructureChanged();
         configureDirectionalTableColumns();
-        updateDirectionalSummaryCards(directionalSegahStudy);
+        updateDirectionalSummaryCards(directionalStudy);
         hicazResultsPanel.refreshLocalization();
         glissandoResultsPanel.refreshLocalization();
         refreshTheoryText();
@@ -741,7 +742,7 @@ public final class MakamFrame extends JFrame {
                 MakamAnalysisMode.SINGLE_PITCH));
         menuGrid.add(menuCard("MenuIcon-IniciCikici-v1.png", "module.directional",
                 "İnici-Çıkıcı Perde Analizi", "home.directional.description",
-                "Segâh'ı çıkıcı, inici ve doğrudan kalış bağlamlarında ayrı ayrı karşılaştırın.",
+                "Seçtiğiniz iki perde arasındaki çıkıcı, inici ve durağan olayları inceleyin.",
                 MakamAnalysisMode.USSAK_SEGAH_DIRECTIONAL));
         menuGrid.add(menuCard("MenuIcon-ArtikAralik-v1-preview.png", "module.augmented",
                 "Artık Aralık Analizi", "home.augmented.description",
@@ -859,11 +860,7 @@ public final class MakamFrame extends JFrame {
                     ? localized("field.ekmelilyProfile", "Dizi / Donanım") : localized("field.makam", "Makam"));
         }
         JLabel sustained = directionalSummaryHeadings.get("HOLD");
-        if (sustained != null && theory.system() != ReferenceSystem.AEU) {
-            sustained.setText(localized("report.sustain", "Kalış"));
-        } else if (sustained != null) {
-            sustained.setText(localized("report.sustained", "Segâh kalışı"));
-        }
+        if (sustained != null) sustained.setText(localized("direction.interval.level", "Durağan / karma"));
     }
 
     private void updateActiveModuleBadge(MakamAnalysisMode mode) {
@@ -1082,12 +1079,14 @@ public final class MakamFrame extends JFrame {
         intervalFields.add(compactLabeled("field.upperBoundary", "Üst sınır (hariç)", upperBoundaryBox));
         intervalSelector.add(intervalFields);
         JPanel directionalSelector = selectorPanel();
-        JPanel directionalFields = new JPanel(new GridLayout(1, 2, 8, 0));
+        JPanel directionalFields = new JPanel(new GridLayout(1, 3, 8, 0));
         directionalFields.setOpaque(false);
         directionalFields.add(compactLabeled("field.lowerBoundary", "Alt sınır (hariç)",
                 directionalLowerBoundaryBox));
         directionalFields.add(compactLabeled("field.upperBoundary", "Üst sınır (hariç)",
                 directionalUpperBoundaryBox));
+        directionalChartStepBox.setName("makam-directional-chart-step");
+        directionalFields.add(compactLabeled("field.directionalChartStep", "Grafik adımı", directionalChartStepBox));
         directionalSelector.add(directionalFields);
         JPanel hicazSelector = selectorPanel();
         hicazSelector.add(modeExplanation("analysis.augmented.explanation",
@@ -1155,7 +1154,13 @@ public final class MakamFrame extends JFrame {
         selected.weightx = 1.0;
         selected.fill = GridBagConstraints.BOTH;
         selected.insets = new Insets(2, 0, 0, 0);
-        choices.add(useSelectionTonicButton, selected);
+        JPanel selectionActions = new JPanel(new BorderLayout(5, 0));
+        selectionActions.setOpaque(false);
+        selectionActions.add(useSelectionTonicButton, BorderLayout.CENTER);
+        clearTonicSelectionButton.setPreferredSize(new Dimension(150,
+                clearTonicSelectionButton.getPreferredSize().height));
+        selectionActions.add(clearTonicSelectionButton, BorderLayout.EAST);
+        choices.add(selectionActions, selected);
         panel.add(Box.createVerticalStrut(2));
         panel.add(choices);
         return panel;
@@ -1249,7 +1254,7 @@ public final class MakamFrame extends JFrame {
         cards.setOpaque(false);
         cards.add(directionalSummaryCard("ASCENDING", "Çıkıcı"));
         cards.add(directionalSummaryCard("DESCENDING", "İnici"));
-        cards.add(directionalSummaryCard("HOLD", "Segâh kalışı"));
+        cards.add(directionalSummaryCard("HOLD", "Durağan / karma"));
         cards.add(directionalSummaryCard("ALL", "Tümü"));
         cards.setPreferredSize(new Dimension(760, 116));
         panel.add(cards, BorderLayout.NORTH);
@@ -1369,6 +1374,16 @@ public final class MakamFrame extends JFrame {
         activeWorker = worker;
         updateButtons();
         worker.execute();
+    }
+
+    private void clearTonicSelection() {
+        selectionStart = selectionEnd = Double.NaN;
+        selectedTonicHertz = Double.NaN;
+        selectedTonicConfidence = 0;
+        selectedTonicManualFallback = false;
+        evidencePanel.setSelection(Double.NaN, Double.NaN);
+        selectionEvidence.setText(localized("tonic.evidence.selectRegion", "Grafikte bir ses bölgesi seçebilirsiniz"));
+        updateButtons();
     }
 
     private void selectionChanged(double start, double end) {
@@ -1504,8 +1519,7 @@ public final class MakamFrame extends JFrame {
         final double tonicForRun = confirmedTonicHertz;
         TheoryCatalog.Makam makam = selectedMakam();
         MakamAnalysisMode mode = selectedAnalysisMode();
-        TheoryCatalog.Note target = mode == MakamAnalysisMode.USSAK_SEGAH_DIRECTIONAL
-                ? (makam == null ? null : theory.directionalTarget(makam)) : selectedTarget();
+        TheoryCatalog.Note target = selectedTarget();
         IntervalBounds interval = selectedIntervalBounds();
         IntervalBounds directionalInterval = selectedDirectionalBounds();
         GlissandoPair glissandoPair = selectedGlissandoPair();
@@ -1538,7 +1552,7 @@ public final class MakamFrame extends JFrame {
             case SINGLE_PITCH -> "Kanonik 53-Hc olayları hazırlanıyor…";
             case BETWEEN_PITCHES -> "Sınırlar dışındaki perde olayları hazırlanıyor…";
             case USSAK_SEGAH_DIRECTIONAL -> directionalInterval.lower() + "–"
-                    + directionalInterval.upper() + " arasındaki Segâh adayları hazırlanıyor…";
+                    + directionalInterval.upper() + " arasındaki perde olayları hazırlanıyor…";
             case HICAZ_AUGMENTED_INTERVAL -> "Hicaz dörtlüsü derece olayları hazırlanıyor…";
             case GLISSANDO_ANALYSIS -> "Seçili iki perde arasında glissandolar aranıyor…";
         }, 0);
@@ -1546,8 +1560,8 @@ public final class MakamFrame extends JFrame {
             @Override protected AnalyzedTarget doInBackground() {
                 publish(5);
                 AnalysisConfig config = switch (mode) {
-                    case SINGLE_PITCH, USSAK_SEGAH_DIRECTIONAL ->
-                            config(makam, target, tonicForRun, false);
+                    case SINGLE_PITCH -> config(makam, target, tonicForRun, false);
+                    case USSAK_SEGAH_DIRECTIONAL -> intervalConfig(makam, directionalInterval, tonicForRun, false);
                     case BETWEEN_PITCHES ->
                             intervalConfig(makam, interval, tonicForRun, false);
                     case HICAZ_AUGMENTED_INTERVAL ->
@@ -1567,10 +1581,9 @@ public final class MakamFrame extends JFrame {
                                 interval.lowerCent(), interval.upperCent(), config)
                                 : List.of();
                 publish(62);
-                UssakSegahDirectionalStudyResult directional =
+                DirectionalIntervalStudy directional =
                         mode == MakamAnalysisMode.USSAK_SEGAH_DIRECTIONAL
-                                ? new UssakSegahDirectionalAnalyzer().analyze(frames, all, config,
-                                theory, makam, tonicForRun,
+                                ? DirectionalIntervalStudy.analyze(all, tonicForRun, theory, makam,
                                 directionalInterval.lower(), directionalInterval.upper()) : null;
                 HicazAugmentedIntervalStudyResult hicaz =
                         mode == MakamAnalysisMode.HICAZ_AUGMENTED_INTERVAL
@@ -1589,10 +1602,12 @@ public final class MakamFrame extends JFrame {
                 publish(88);
                 final HicazAugmentedIntervalStudyResult finalHicaz = hicaz;
                 List<PitchEvent> targetEvents = switch (mode) {
-                    case SINGLE_PITCH, USSAK_SEGAH_DIRECTIONAL -> all.stream()
+                    case SINGLE_PITCH -> all.stream()
                             .filter(value -> PitchClassInterval.samePitchClass(
                                     value.theoreticalRelativeCent(),
                                     theory.relativeCent(makam, target))).toList();
+                    case USSAK_SEGAH_DIRECTIONAL -> directional.events().stream()
+                            .map(DirectionalIntervalStudy.Event::source).toList();
                     case BETWEEN_PITCHES -> {
                         double tonicAbsoluteCent = hertzToCent(tonicForRun);
                         java.util.Set<Integer> selectedOffsets = intervalRegisters.stream()
@@ -1643,7 +1658,7 @@ public final class MakamFrame extends JFrame {
                     case SINGLE_PITCH -> "Hedef perde analiz ediliyor…";
                     case BETWEEN_PITCHES -> "Perdeler arası açık alan analiz ediliyor…";
                     case USSAK_SEGAH_DIRECTIONAL ->
-                            "Çıkıcı, inici ve doğrudan Segâh kalışları sınıflandırılıyor…";
+                            "Çıkıcı, inici ve durağan perde olayları sınıflandırılıyor…";
                     case HICAZ_AUGMENTED_INTERVAL ->
                             "Hicaz dereceleri ve gerçek 2↔3 artık aralıkları ölçülüyor…";
                     case GLISSANDO_ANALYSIS ->
@@ -1658,7 +1673,7 @@ public final class MakamFrame extends JFrame {
                     report = value.report(); allPitchEvents = value.all();
                     analysisProfileSelection = profileSelectionForRun;
                     targetPitchEvents = value.target();
-                    directionalSegahStudy = value.directionalStudy();
+                    directionalStudy = value.directionalStudy();
                     hicazStudy = value.hicazStudy();
                     glissandoStudy = value.glissandoStudy();
                     evidencePanel.setData(audio, report, null);
@@ -1696,8 +1711,8 @@ public final class MakamFrame extends JFrame {
                     evidencePanel.setLayers(true, false, false, false);
                     editorPanel.setData(report, allPitchEvents);
                     eventModel.setRows(targetPitchEvents);
-                    directionalEventModel.setRows(directionalSegahStudy == null
-                            ? List.of() : directionalSegahStudy.events());
+                    directionalEventModel.setRows(directionalStudy == null
+                            ? List.of() : directionalStudy.events());
                     hicazResultsPanel.setResult(hicazStudy);
                     glissandoResultsPanel.setResult(glissandoStudy);
                     refreshSummary();
@@ -1705,9 +1720,9 @@ public final class MakamFrame extends JFrame {
                         case SINGLE_PITCH -> setPitchCountStatus(false);
                         case BETWEEN_PITCHES -> setPitchCountStatus(true);
                         case USSAK_SEGAH_DIRECTIONAL -> setStatus("status.result.directional",
-                                "Segâh: {0} güvenilir yönsel/kalış olayı",
-                                i18n.formatInteger(directionalSegahStudy == null ? 0
-                                        : directionalSegahStudy.includedEvents().size()));
+                                "Seçilen aralıkta {0} perde olayı",
+                                i18n.formatInteger(directionalStudy == null ? 0
+                                        : directionalStudy.events().size()));
                         case HICAZ_AUGMENTED_INTERVAL -> setStatus("status.result.hicaz",
                                 "Hicaz dörtlüsü: {0} güvenilir yönsel cümle • {1} doğrudan 2↔3 ölçümü",
                                 i18n.formatInteger(hicazStudy == null ? 0
@@ -1750,23 +1765,10 @@ public final class MakamFrame extends JFrame {
             return;
         }
         if (directionalMode) {
-            updateDirectionalSummaryCards(directionalSegahStudy);
-            int all = directionalSegahStudy == null ? 0 : directionalSegahStudy.events().size();
-            int included = directionalSegahStudy == null ? 0
-                    : directionalSegahStudy.includedEvents().size();
-            IntervalBounds directionalInterval = selectedDirectionalBounds();
-            Object lowerLabel = directionalInterval == null ? "—" : directionalInterval.lower();
-            Object upperLabel = directionalInterval == null ? "—" : directionalInterval.upper();
-            summary.setText(i18n.textOrDefault("result.summary.directional",
-                    "{0} referansı: {3} Hc / {4} C / {5} Hz • {1} < F0 < {2} • {6} aday, {7} ana istatistikte",
-                    theory.directionalTarget(selectedMakam()).toString(), lowerLabel, upperLabel,
-                    i18n.formatSignedNumber(directionalSegahStudy == null ? 0.0
-                            : directionalSegahStudy.theoreticalSegahHc(), 3, 3),
-                    i18n.formatSignedNumber(directionalSegahStudy == null ? 0.0
-                            : directionalSegahStudy.theoreticalSegahCent(), 2, 2),
-                    i18n.formatNumber(directionalSegahStudy == null ? 0.0
-                            : directionalSegahStudy.theoreticalSegahHertz(), 3, 3),
-                    i18n.formatInteger(all), i18n.formatInteger(included)));
+            updateDirectionalSummaryCards(directionalStudy);
+            summary.setText(directionalStudy == null ? "—"
+                    : directionalStudy.lower() + " < F0 < " + directionalStudy.upper() + "  •  n="
+                    + i18n.formatInteger(directionalStudy.events().size()));
             return;
         }
         if (mode == MakamAnalysisMode.HICAZ_AUGMENTED_INTERVAL) {
@@ -1924,47 +1926,22 @@ public final class MakamFrame extends JFrame {
         };
     }
 
-    private void updateDirectionalSummaryCards(UssakSegahDirectionalStudyResult study) {
-        updateDirectionalSummaryCard("ASCENDING", study == null ? null
-                : study.statistics(UssakSegahUsageClass.ASCENDING_PHRASE));
-        updateDirectionalSummaryCard("DESCENDING", study == null ? null
-                : study.statistics(UssakSegahUsageClass.DESCENDING_PHRASE));
-        updateDirectionalSummaryCard("HOLD", study == null ? null
-                : study.statistics(UssakSegahUsageClass.DIRECT_HOLD));
-        updateDirectionalSummaryCard("ALL", study == null ? null : study.overallStatistics());
-    }
-
-    private void updateDirectionalSummaryCard(String key, StudyStatistics statistics) {
-        JLabel label = directionalSummaryCards.get(key);
-        if (label == null) return;
-        if (statistics == null || statistics.count() == 0) {
-            label.setText("<html><div style='text-align:center'>n: 0<br>"
-                    + localized("common.average", "Ortalama") + ": —<br>"
-                    + localized("common.median", "Medyan") + ": —<br>"
-                    + localized("report.weightedMean", "Süre ağırlıklı")
-                    + ": —</div></html>");
-            return;
-        }
-        label.setText("<html><div style='text-align:center'>n: "
-                + i18n.formatInteger(statistics.count()) + "<br>"
-                + localized("common.average", "Ortalama") + ": "
-                + i18n.formatSignedNumber(statistics.meanDeviationCent(), 2, 2)
-                + " C / " + i18n.formatSignedNumber(statistics.meanDeviationHc(), 3, 3)
-                + " Hc<br>" + localized("common.median", "Medyan") + ": "
-                + i18n.formatSignedNumber(statistics.medianDeviationCent(), 2, 2)
-                + " C / " + i18n.formatSignedNumber(statistics.medianDeviationHc(), 3, 3)
-                + " Hc<br>" + localized("report.weightedMean", "Süre ağırlıklı") + ": "
-                + i18n.formatSignedNumber(statistics.durationWeightedDeviationCent(), 2, 2)
-                + " C / " + i18n.formatSignedNumber(statistics.durationWeightedDeviationHc(), 3, 3)
-                + " Hc</div></html>");
+    private void updateDirectionalSummaryCards(DirectionalIntervalStudy study) {
+        var events = study == null ? List.<DirectionalIntervalStudy.Event>of() : study.events();
+        directionalSummaryCards.forEach((key, label) -> {
+            var selected = events.stream().filter(event -> key.equals("ALL") || key.equals(
+                    event.direction().name().equals("LEVEL") ? "HOLD" : event.direction().name())).toList();
+            double duration = selected.stream().mapToDouble(DirectionalIntervalStudy.Event::seconds).sum();
+            label.setText("n=" + i18n.formatInteger(selected.size()) + "  •  "
+                    + i18n.formatNumber(duration, 2, 2) + " " + localized("common.seconds", "sn"));
+        });
     }
 
     private void refreshPreview(double tonic) {
         if (audio == null || frames.isEmpty() || !Double.isFinite(tonic)) return;
         TheoryCatalog.Makam makam = selectedMakam();
         MakamAnalysisMode mode = selectedAnalysisMode();
-        TheoryCatalog.Note target = mode == MakamAnalysisMode.USSAK_SEGAH_DIRECTIONAL
-                ? (makam == null ? null : theory.directionalTarget(makam)) : selectedTarget();
+        TheoryCatalog.Note target = selectedTarget();
         IntervalBounds interval = selectedIntervalBounds();
         IntervalBounds directionalInterval = selectedDirectionalBounds();
         GlissandoPair glissandoPair = selectedGlissandoPair();
@@ -1975,7 +1952,8 @@ public final class MakamFrame extends JFrame {
                 || (mode == MakamAnalysisMode.GLISSANDO_ANALYSIS
                 && glissandoPair == null)) return;
         AnalysisConfig config = switch (mode) {
-            case SINGLE_PITCH, USSAK_SEGAH_DIRECTIONAL -> config(makam, target, tonic, true);
+            case SINGLE_PITCH -> config(makam, target, tonic, true);
+            case USSAK_SEGAH_DIRECTIONAL -> intervalConfig(makam, directionalInterval, tonic, true);
             case BETWEEN_PITCHES -> intervalConfig(makam, interval, tonic, true);
             case HICAZ_AUGMENTED_INTERVAL -> hicazConfig(makam, tonic, true);
             case GLISSANDO_ANALYSIS -> glissandoConfig(makam, glissandoPair, tonic, true);
@@ -2049,17 +2027,9 @@ public final class MakamFrame extends JFrame {
                         "İki farklı sınır perdesi seçin"));
                 return;
             }
-            TheoryCatalog.Note segah = theory.directionalTarget(makam);
-            double segahCent = theory.relativeCent(makam, segah);
-            String hz = Double.isFinite(confirmedTonicHertz)
-                    ? " / " + i18n.formatNumber(confirmedTonicHertz
-                    * Math.pow(2.0, segahCent / 1200.0), 3, 3) + " Hz" : "";
-            theoreticalTarget.setText(i18n.textOrDefault("theory.directional.reference",
-                    "{0} referansı: {3} C / {4} Hc{5}\n"
-                            + "Aday alanı: {1} < F0 < {2} (sınırlar hariç)",
-                    segah.toString(), directionalInterval.lower(), directionalInterval.upper(),
-                    i18n.formatSignedNumber(segahCent, 2, 2),
-                    i18n.formatSignedNumber(segahCent / HC_CENT, 3, 3), hz));
+            theoreticalTarget.setText(i18n.textOrDefault("theory.directional.openRange",
+                    "{0} ≤ F0 ≤ {1} (sınırlar dahil)",
+                    directionalInterval.lower(), directionalInterval.upper()));
             return;
         }
         IntervalBounds interval = selectedIntervalBounds();
@@ -2479,7 +2449,7 @@ public final class MakamFrame extends JFrame {
     }
 
     private void invalidateTargetAnalysis() {
-        report = null; directionalSegahStudy = null; hicazStudy = null; glissandoStudy = null;
+        report = null; directionalStudy = null; hicazStudy = null; glissandoStudy = null;
         allPitchEvents = List.of(); targetPitchEvents = List.of();
         eventModel.setRows(List.of()); directionalEventModel.setRows(List.of());
         hicazResultsPanel.setResult(null); glissandoResultsPanel.setResult(null);
@@ -2511,6 +2481,7 @@ public final class MakamFrame extends JFrame {
         boolean busy = activeWorker != null;
         useAutomaticTonicButton.setEnabled(!busy && automaticTonic != null);
         useSelectionTonicButton.setEnabled(!busy && Double.isFinite(selectedTonicHertz));
+        clearTonicSelectionButton.setEnabled(!busy && hasPlayableSelection());
         // Play is a recording-level transport, not a selection-only action.
         // When no selection exists listenSelection() starts at the beginning.
         listenSelectionButton.setEnabled(!busy && audio != null);
@@ -2529,6 +2500,7 @@ public final class MakamFrame extends JFrame {
         upperBoundaryBox.setEnabled(!busy && selectedAnalysisMode() == MakamAnalysisMode.BETWEEN_PITCHES);
         directionalLowerBoundaryBox.setEnabled(!busy
                 && selectedAnalysisMode() == MakamAnalysisMode.USSAK_SEGAH_DIRECTIONAL);
+        directionalChartStepBox.setEnabled(!busy);
         directionalUpperBoundaryBox.setEnabled(!busy
                 && selectedAnalysisMode() == MakamAnalysisMode.USSAK_SEGAH_DIRECTIONAL);
         glissandoLowerPitchBox.setEnabled(!busy
@@ -2677,16 +2649,11 @@ public final class MakamFrame extends JFrame {
 
     private void refreshAnalysisModeControls() {
         MakamAnalysisMode mode = selectedAnalysisMode();
-        if (mode == MakamAnalysisMode.USSAK_SEGAH_DIRECTIONAL && selectedMakam() != null) {
-            selectTargetKey(theory.directionalTarget(selectedMakam()).key());
-        }
         analysisSelectorLayout.show(analysisSelectorCards, mode.name());
         analyzeButton.setText(switch (mode) {
             case SINGLE_PITCH -> localized("action.analyze.single", "Tek perdeyi analiz et");
             case BETWEEN_PITCHES -> localized("action.analyze.between", "Perdeler arasını analiz et");
-            case USSAK_SEGAH_DIRECTIONAL -> theory.system() == ReferenceSystem.AEU
-                    ? localized("action.analyze.directional", "İnici-çıkıcı Segâh analizi")
-                    : localized("module.directional", "İnici–Çıkıcı Perde Analizi");
+            case USSAK_SEGAH_DIRECTIONAL -> localized("action.analyze.directional", "İnici–çıkıcı analiz et");
             case HICAZ_AUGMENTED_INTERVAL -> localized("action.analyze.hicaz", "Artık aralığı analiz et");
             case GLISSANDO_ANALYSIS -> localized("action.analyze.glissando", "Glissandoları analiz et");
         });
@@ -2943,7 +2910,7 @@ public final class MakamFrame extends JFrame {
                                TonicEstimator.Estimate tonic, boolean cached) { }
     private record AnalyzedTarget(AnalysisReport report, List<PitchEvent> all,
                                   List<PitchEvent> target,
-                                  UssakSegahDirectionalStudyResult directionalStudy,
+                                  DirectionalIntervalStudy directionalStudy,
                                   HicazAugmentedIntervalStudyResult hicazStudy,
                                   PitchPairGlissandoStudyResult glissandoStudy,
                                   List<Integer> intervalOctaveOffsets) {
@@ -3034,60 +3001,49 @@ public final class MakamFrame extends JFrame {
         }
     }
 
-    private final class DirectionalSegahTableModel extends AbstractTableModel {
-        private final String[] columnKeys = {"table.number", "table.usage", "table.path",
-                "table.time", "table.duration", "table.hertz", "table.observedCent",
-                "table.observedHc", "table.referenceDeviationCent", "table.referenceDeviationHc",
-                "table.localCent", "table.localHc", "table.intonation", "table.f0Confidence",
-                "table.classConfidence", "table.status"};
-        private final String[] columnFallbacks = {"#", "Kullanım", "İzlenen yol", "Zaman", "Süre",
-                "Hz", "Gözlenen C", "Gözlenen Hc", "Referanstan C", "Referanstan Hc",
-                "Yerel C", "Yerel Hc", "Pest/Dik", "F0 güveni", "Sınıf güveni", "Durum"};
-        private List<UssakSegahEvent> rows = List.of();
+    private final class DirectionalIntervalTableModel extends AbstractTableModel {
+        private List<DirectionalIntervalStudy.Event> rows = List.of();
 
-        void setRows(List<UssakSegahEvent> values) {
-            rows = List.copyOf(values == null ? List.of() : values);
+        void setRows(List<DirectionalIntervalStudy.Event> values) {
+            rows = List.copyOf(values);
             fireTableDataChanged();
         }
-
-        UssakSegahEvent row(int index) { return rows.get(index); }
+        DirectionalIntervalStudy.Event row(int index) { return rows.get(index); }
         @Override public int getRowCount() { return rows.size(); }
-        @Override public int getColumnCount() { return columnKeys.length; }
+        @Override public int getColumnCount() { return 10; }
         @Override public String getColumnName(int column) {
-            return localized(columnKeys[column], columnFallbacks[column]);
-        }
-
-        @Override public Object getValueAt(int row, int column) {
-            UssakSegahEvent event = rows.get(row);
-            var value = event.measurement();
             return switch (column) {
-                case 0 -> event.index();
-                case 1 -> usageClassLabel(event.usageClass());
-                case 2 -> event.pathLabel();
-                case 3 -> range(value.startSeconds(), value.endSeconds(), 2);
-                case 4 -> i18n.formatNumber(value.durationSeconds(), 2, 2) + " "
-                        + localized("common.seconds", "sn");
-                case 5 -> i18n.formatNumber(value.observedHertz(), 3, 3);
-                case 6 -> i18n.formatSignedNumber(value.observedRelativeCent(), 2, 2);
-                case 7 -> i18n.formatSignedNumber(value.observedRelativeHc(), 3, 3);
-                case 8 -> i18n.formatSignedNumber(event.globalDeviationCent(), 2, 2);
-                case 9 -> i18n.formatSignedNumber(event.globalDeviationHc(), 3, 3);
-                case 10 -> finite(event.localDeviationCent(), 2);
-                case 11 -> finite(event.localDeviationHc(), 3);
-                case 12 -> intonationLabel(event.globalDeviationCent());
-                case 13 -> i18n.formatPercent(value.confidence(), 0);
-                case 14 -> i18n.formatPercent(event.classificationConfidence(), 0);
-                default -> event.included() ? localized("table.included", "Ortalamaya dâhil")
-                        // The analyser stores audit reasons as internal Turkish
-                        // data.  Do not expose that implementation language in
-                        // a differently localised table.
-                        : localized("common.auditNote", "Denetim notu");
+                case 0 -> "#";
+                case 1 -> localized("table.time", "Zaman");
+                case 2 -> localized("table.duration", "Süre");
+                case 3 -> localized("report.direction", "Yön");
+                case 4 -> localized("report.directional.match", "Kuramsal eşleşme");
+                case 5 -> localized("report.directional.measuredHz", "Ölçülen Hz");
+                case 6 -> localized("report.directional.referencePitch", "Kuramsal perde / Hz");
+                case 7 -> localized("report.directional.deltaHz", "Frekans Hz");
+                case 8 -> localized("report.directional.deltaHc", "Koma Hc");
+                default -> "Cent";
             };
         }
-
-        private String finite(double value, int fractionDigits) {
-            return Double.isFinite(value)
-                    ? i18n.formatSignedNumber(value, fractionDigits, fractionDigits) : "—";
+        @Override public Object getValueAt(int row, int column) {
+            var event = rows.get(row);
+            return switch (column) {
+                case 0 -> event.source().occurrence().index();
+                case 1 -> range(event.start(), event.end(), 3);
+                case 2 -> i18n.formatNumber(event.seconds(), 3, 3);
+                case 3 -> event.direction().name().equals("LEVEL")
+                        ? localized("direction.interval.level", "Durağan / karma") : melodicDirectionLabel(event.direction().name());
+                case 4 -> switch (event.category()) {
+                    case MAKAM -> localized("report.directional.makamPitch", "Makam perdesi");
+                    case SYSTEM -> localized("report.directional.systemPitch", "Ses sistemindeki diğer perde");
+                    case OUTSIDE -> localized("report.directional.offTheory", "Kuram dışı");
+                };
+                case 5 -> i18n.formatNumber(event.measuredHertz(), 3, 3);
+                case 6 -> event.reference() + " / " + i18n.formatNumber(event.referenceHertz(), 3, 3);
+                case 7 -> i18n.formatSignedNumber(event.deviationHertz(), 3, 3);
+                case 8 -> i18n.formatSignedNumber(event.deviationHc(), 3, 3);
+                default -> i18n.formatSignedNumber(event.deviationCent(), 2, 2);
+            };
         }
     }
 
@@ -3111,23 +3067,6 @@ public final class MakamFrame extends JFrame {
             case "SUSTAINED" -> localized("event.prolongation", "Uzatma");
             default -> localized("event.hold", "Kalış");
         };
-    }
-
-    private String usageClassLabel(UssakSegahUsageClass usageClass) {
-        return switch (usageClass) {
-            case ASCENDING_PHRASE -> localized("usage.ascendingPhrase", "Çıkıcı cümle");
-            case DESCENDING_PHRASE -> localized("usage.descendingPhrase", "İnici cümle");
-            case DIRECT_HOLD -> localized("usage.directHold", "Doğrudan kalış");
-            case OTHER -> localized("usage.other", "Belirsiz/diğer");
-        };
-    }
-
-    private String intonationLabel(double deviationCent) {
-        if (Math.abs(deviationCent) < .01) {
-            return localized("intonation.theoreticalCenter", "Kuramsal merkez");
-        }
-        return deviationCent < 0 ? localized("intonation.flat", "Pest")
-                : localized("intonation.sharp", "Dik");
     }
 
     private record LocalizedBinding(String key, String fallback) { }

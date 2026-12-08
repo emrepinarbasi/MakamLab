@@ -15,7 +15,7 @@ en-US	module.augmented	Augmented Interval Analysis
 en-US	module.glissando	Glissando/Portamento Analysis
 en-US	home.selectStudy	Select an analysis module
 en-US	home.pitch.description	Analyze one pitch or an open interval between two pitches.
-en-US	home.directional.description	Compare ascending, descending and sustained uses of the reference pitch.
+en-US	home.directional.description	Analyze rising, falling and level pitch events between two selected pitches.
 en-US	home.augmented.description	Measure the second and third degrees that form an augmented interval.
 en-US	home.glissando.description	Measure ascending and descending glissandi between two selected pitches.
 en-US	card.recording	1. Recording
@@ -349,7 +349,7 @@ en-US	result.glissando.audit.destination	Destination endpoint not reached
 en-US	status.loadingEditedAudio	Loading edited audio…
 en-US	status.result.single	Single-pitch analysis complete
 en-US	status.result.between	Between-pitches analysis complete
-en-US	status.result.directional	Directional analysis complete
+en-US	status.result.directional	{0} pitch events in the selected interval
 en-US	status.result.hicaz	Augmented-interval analysis complete
 en-US	status.result.glissando	Glissando/Portamento analysis complete
 en-US	validation.reportHandler	The report service is not available.
@@ -878,7 +878,7 @@ tr-TR	module.augmented	Artık Aralık Analizi
 tr-TR	module.glissando	Glisendo/Portamento Analizi
 tr-TR	home.selectStudy	Bir analiz modülü seç
 tr-TR	home.pitch.description	Bir perdeyi veya iki perde arasındaki açık aralığı analiz edin.
-tr-TR	home.directional.description	Referans perdenin çıkıcı, inici ve sürdürülen kullanımını karşılaştırın.
+tr-TR	home.directional.description	Seçtiğiniz iki perde arasındaki çıkıcı, inici ve durağan olayları inceleyin.
 tr-TR	home.augmented.description	Artık bir aralık oluşturan ikinci ve üçüncü dereceleri ölçün.
 tr-TR	home.glissando.description	İki seçilmiş perde arasında yukarı ve aşağı glisendolar ölçün.
 tr-TR	card.recording	1. Kayıt
@@ -987,7 +987,7 @@ tr-TR	action.openAudio	Ses dosyasını aç…
 tr-TR	action.waveEditor	Dalga düzenleyici…
 tr-TR	action.analyze.single	Tek perdeyi analiz et
 tr-TR	action.analyze.between	Perdeler arasını analiz et
-tr-TR	action.analyze.directional	İnici-çıkıcı kullanımları analiz et
+tr-TR	action.analyze.directional	İnici–çıkıcı analiz et
 tr-TR	action.analyze.hicaz	Artık aralığı analiz et
 tr-TR	action.analyze.glissando	Glisendoları analiz et
 tr-TR	action.createReport	Rapor oluştur…
@@ -1212,7 +1212,7 @@ tr-TR	result.glissando.audit.destination	Hedef nokta ulaşılamadı
 tr-TR	status.loadingEditedAudio	Düzenlenen ses yükleniyor…
 tr-TR	status.result.single	Tek perdeli analiz tamamlandı
 tr-TR	status.result.between	Perdeler arası analiz tamamlandı
-tr-TR	status.result.directional	İnici-çıkıcı perde analizi tamamlandı
+tr-TR	status.result.directional	Seçilen aralıkta {0} perde olayı
 tr-TR	status.result.hicaz	Artık aralık analizi tamamlandı
 tr-TR	status.result.glissando	Glisendo/Portamento analizi tamamlandı
 tr-TR	validation.reportHandler	Rapor servisi kullanılamıyor.
@@ -1879,7 +1879,6 @@ tr-TR	theory.chooseSystem	Ses sistemi seç
 tr-TR	theory.openModule	Analizi aç
 tr-TR	field.ekmelilyProfile	Dizi / Donanım
 tr-TR	result.reference.paths	{0} çıkıcı, {1} inici • {2} doğrudan 2↔3 geçişi
-tr-TR	report.directional.systemMethod	Seçili profilin ikinci kayıtlı perde konumu referanstır. Adaylar seçilen sınırların kesin olarak içinde aranır. Yönler, karar sesi ve profildeki sonraki iki perde konumu kullanılarak belirlenir.
 tr-TR	report.method.selectedSystemAssignment	Kanonik perde olayları seçili referans profilinin birbirini dışlayan perde merkezlerine atanmıştır.
 tr-TR	report.method.nearestSelectedReference	Her olay için seçili referans profilindeki en yakın perde merkezi belirlenir ve imzalı sapma C ve Hc cinsinden raporlanır.
 tr-TR	report.augmented.profilePurpose	Seçili profilin ilk dört perde konumunun yönsel analizi
@@ -1891,9 +1890,72 @@ en-US	report.augmented.directNotes	The mean for {0} accepted direct transitions 
 en-US	report.augmented.directReference	The selected profile’s 2↔3 reference interval is {0}.
 en-US	report.augmented.profileMethod	The reference uses the first four stored positions of the selected profile. The width of the direct 2↔3 transition is compared with the distance between those two reference positions.
 en-US	report.augmented.profilePurpose	Directional analysis of the first four positions in the selected profile
-en-US	report.directional.systemMethod	The second stored pitch position of the selected profile is the reference. Candidates are sought strictly within the selected boundaries. Directions use the tonic and the next two profile positions as anchors.
 en-US	report.method.nearestSelectedReference	The nearest centre in the selected reference profile is determined for each event, and its signed deviation is reported in C and Hc.
 en-US	report.method.selectedSystemAssignment	Canonical pitch events use mutually exclusive centres from the selected reference profile.
 en-US	result.reference.paths	{0} ascending, {1} descending • {2} direct 2↔3 transitions
 en-US	theory.chooseSystem	Choose a reference system
 en-US	theory.openModule	Open analysis
+en-US	report.directional.intervalPurpose	Direction, duration and pitch deviations within the selected pitch interval
+tr-TR	report.directional.intervalPurpose	Seçilen perde aralığında olayların yönü, süresi ve kuramsal farkları
+en-US	report.directional.intervalScope	Selected pitch interval
+tr-TR	report.directional.intervalScope	Seçilen perde aralığı
+en-US	report.directional.criteria	Both boundaries are included. Events are selected by their measured pitch in the physical register anchored by the confirmed tonic. A pitch within ±0.5 Hc of its nearest centre is assigned to that makam or system pitch. Measured frequencies are retained. Hz, Hc and cent differences are measured minus theoretical. Hc uses 53 equal parts per octave as a reporting unit.
+tr-TR	report.directional.criteria	İki sınır dahildir. Olaylar onaylanan kararın belirlediği fiziksel ses bölgesinde ölçülen perdelerine göre seçilir. En yakın merkeze ±0,5 Hc uzaklıktaki ölçüm, merkezin makam veya ses sistemi sınıfına girer. Ölçülen frekanslar korunur. Hz, Hc ve cent farkı ölçülen değerden kuramsal değer çıkarılarak bulunur. Hc, oktavı 53 eşit parçaya bölen raporlama birimidir.
+en-US	report.directional.contextMethod	Direction describes the local melodic approach and departure. The level or mixed group also includes turning events and events with no supported directional context.
+tr-TR	report.directional.contextMethod	Yön, perdeye geliş ve perdeden ayrılışın yerel melodik bağlamına göre belirlenir. Durağan / karma grubu dönüş olaylarını ve yönü destekleyecek bağlamı bulunmayan olayları da kapsar.
+en-US	report.directional.onTheory	Theory match
+tr-TR	report.directional.onTheory	Kuramsal
+en-US	report.directional.theoryDuration	Matching duration
+tr-TR	report.directional.theoryDuration	Kuramsal süre
+en-US	report.directional.offTheory	No reference match
+tr-TR	report.directional.offTheory	Referansla eşleşmeyen
+en-US	report.directional.outsideDuration	Outside-theory duration
+tr-TR	report.directional.outsideDuration	Kuram dışı süre
+en-US	report.directional.empty	No pitch events were measured inside this interval.
+tr-TR	report.directional.empty	Bu aralıkta ölçülebilen perde olayı bulunmadı.
+en-US	report.directional.intervalEvents	Individual pitch events
+tr-TR	report.directional.intervalEvents	Perde olaylarının tek tek dökümü
+en-US	report.directional.match	Theory match
+tr-TR	report.directional.match	Kuramsal eşleşme
+en-US	report.directional.measuredHz	Measured Hz
+tr-TR	report.directional.measuredHz	Ölçülen Hz
+en-US	report.directional.referencePitch	Reference pitch / Hz
+tr-TR	report.directional.referencePitch	Kuramsal perde / Hz
+en-US	report.directional.eventNotes	The start and end times identify each measurement in the source recording. The duration and all three differences refer to the same measured event.
+tr-TR	report.directional.eventNotes	Başlangıç ve bitiş zamanları her ölçümün kaynak kayıttaki yerini gösterir. Süre ve üç birimdeki fark aynı ölçülen olaya aittir.
+en-US	direction.interval.level	Level / mixed
+tr-TR	direction.interval.level	Durağan / karma
+en-US	action.clearTonicSelection	Clear selection
+tr-TR	action.clearTonicSelection	Seçimi temizle
+en-US	theory.directional.openRange	{0} ≤ F0 ≤ {1} (boundaries included)
+tr-TR	theory.directional.openRange	{0} ≤ F0 ≤ {1} (sınırlar dahil)
+en-US	report.directional.totalChart	Pitch distribution by total duration
+tr-TR	report.directional.totalChart	Toplam çalım süresine göre perde dağılımı
+en-US	report.directional.totalChartNotes	{0} Hc bins show accumulated duration by pitch category. {1}
+tr-TR	report.directional.totalChartNotes	{0} Hc genişliğindeki bölmeler, perde sınıfına göre toplam çalım süresini gösterir. {1}
+en-US	report.directional.directionChart	Duration distribution by direction
+tr-TR	report.directional.directionChart	Yönlere göre çalım süresi dağılımı
+en-US	report.directional.directionChartNotes	At a step of {0} Hc, the three panels share the pitch axis. Each panel has its own duration scale in seconds.
+tr-TR	report.directional.directionChartNotes	{0} Hc adımda üç panel aynı perde eksenini kullanır. Her panelin saniye ölçeği ayrıdır.
+en-US	report.directional.frequencyChart	Pitch counts and mean playing times
+tr-TR	report.directional.frequencyChart	Perde sıklığı ve ortalama çalım süresi
+en-US	report.directional.frequencyChartNotes	Events falling on the same {0} Hc step are combined. At a midpoint, the pitch is rounded away from its nearest theoretical centre. The number inside the bar is the event count. The label outside the bar is the mean duration in milliseconds.
+tr-TR	report.directional.frequencyChartNotes	Aynı {0} Hc basamağına düşen olaylar birleştirilir. İki basamağın ortasındaki ölçüm, en yakın kuramsal merkezden uzağa yuvarlanır. Çubuğun içindeki sayı olay adedini, dışındaki etiket ortalama çalım süresini milisaniye olarak gösterir.
+en-US	report.directional.mostFrequent	{0}: {1} is most frequent or tied, with {2} events averaging {3} ms.
+tr-TR	report.directional.mostFrequent	{0} grubu için en sık çalınan satırlardan biri {1}. Bu satırda {2} olay var ve ortalama süre {3} ms.
+en-US	report.directional.deltaHz	Frequency Hz
+tr-TR	report.directional.deltaHz	Frekans Hz
+en-US	report.directional.deltaHc	Comma Hc
+tr-TR	report.directional.deltaHc	Koma Hc
+en-US	report.directional.categoryDuration	{0} has {1} events totalling {2}.
+tr-TR	report.directional.categoryDuration	{0} sınıfında {1} olayın toplam süresi {2}.
+en-US	report.directional.makamPitch	Makam pitch
+tr-TR	report.directional.makamPitch	Makam perdesi
+en-US	report.directional.systemPitch	Other system pitch
+tr-TR	report.directional.systemPitch	Ses sistemindeki diğer perde
+en-US	field.directionalChartStep	Chart step
+tr-TR	field.directionalChartStep	Grafik adımı
+en-US	report.directional.peakDuration	The longest total duration is in the {0}–{1} Hc bin, with {2}.
+tr-TR	report.directional.peakDuration	En uzun toplam süre {0}–{1} Hc bölmesinde ölçülmüştür ({2}).
+en-US	report.directional.chartMethod	Vibrato and glide candidates are grouped at the frequency where the pitch track spends the most time. The event table retains the original measurements. The charts use square-root scales to make short bars visible.
+tr-TR	report.directional.chartMethod	Vibrato ve glisendo adayları, frekans izinin en uzun kaldığı konumda birleştirilir. Olay tablosu özgün ölçümleri korur. Grafiklerde kısa çubukları görünür kılmak için karekök ölçeği kullanılır.

@@ -7,6 +7,7 @@ import com.makambox.studio.report.docx.DocxStudyReportExporter;
 import com.makambox.studio.report.docx.ReportLocalization;
 import com.makambox.studio.report.docx.SpecializedAnalysisDocxExporter;
 import com.makambox.studio.report.docx.SpecializedAnalysisMetadata;
+import com.makambox.studio.study.DirectionalIntervalStudy;
 import com.makambox.studio.study.CadenceSimilarity;
 import com.makambox.studio.study.FirstFourMakamGroupCatalog;
 import com.makambox.studio.study.FirstFourDirectionalAnalyzer;
@@ -23,10 +24,6 @@ import com.makambox.studio.study.SinglePitchStudyResult;
 import com.makambox.studio.study.SinglePitchStudyService;
 import com.makambox.studio.study.StudyPitchEvent;
 import com.makambox.studio.study.TonicSelection;
-import com.makambox.studio.study.UssakSegahDirectionalAnalyzer;
-import com.makambox.studio.study.UssakSegahDirectionalStudyResult;
-import com.makambox.studio.study.UssakSegahEvent;
-import com.makambox.studio.study.UssakSegahUsageClass;
 import com.makambox.studio.theory.TheoryCatalog;
 import com.makambox.studio.theory.ReferenceSystem;
 
@@ -48,12 +45,10 @@ import java.util.Set;
 
 /** Connects the guided Makam workspace to the editable academic DOCX report. */
 public final class MakamDocxReportHandler implements MakamWordReportHandler {
-    private static final String APP_VERSION = "MakamLab 1.1.9";
+    private static final String APP_VERSION = "MakamLab 1.1.10";
     private static final String ENGINE_VERSION = "YIN / 53-Hc 1.0";
     private final SinglePitchStudyService service = new SinglePitchStudyService();
     private final PitchIntervalStudyService intervalService = new PitchIntervalStudyService();
-    private final UssakSegahDirectionalAnalyzer directionalAnalyzer =
-            new UssakSegahDirectionalAnalyzer();
     private final FirstFourDirectionalAnalyzer firstFourDirectionalAnalyzer =
             new FirstFourDirectionalAnalyzer();
     private final DocxStudyReportExporter exporter = new DocxStudyReportExporter();
@@ -64,7 +59,7 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
         String selectionName = switch (context.analysisMode()) {
             case BETWEEN_PITCHES -> context.lowerBoundary() + "-"
                     + context.upperBoundary();
-            case USSAK_SEGAH_DIRECTIONAL -> context.theory().directionalTarget(context.makam()).toString();
+            case USSAK_SEGAH_DIRECTIONAL -> context.lowerBoundary() + "-" + context.upperBoundary();
             case HICAZ_AUGMENTED_INTERVAL -> "Artik-Aralik";
             case GLISSANDO_ANALYSIS -> context.glissandoStudy() == null
                     ? "F0-F0" : context.glissandoStudy().request().lowerPitchName()
@@ -94,7 +89,8 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
 
     void writeReport(MakamStudyContext context, Path path) throws Exception {
         if (context.analysisMode() == MakamAnalysisMode.HICAZ_AUGMENTED_INTERVAL
-                || context.analysisMode() == MakamAnalysisMode.GLISSANDO_ANALYSIS) {
+                || context.analysisMode() == MakamAnalysisMode.GLISSANDO_ANALYSIS
+                || context.analysisMode() == MakamAnalysisMode.USSAK_SEGAH_DIRECTIONAL) {
             exportSpecialized(context, path);
             return;
         }
@@ -119,20 +115,6 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
             document = adaptInterval(context, study, theory, makam,
                     firstFourDirectionalAnalyzer.compare(study.allCanonicalEvents(),
                             study.profileComparison()));
-        } else if (context.analysisMode() == MakamAnalysisMode.USSAK_SEGAH_DIRECTIONAL) {
-            TheoryCatalog.Note target = theory.directionalTarget(makam);
-            SinglePitchStudyRequest request = new SinglePitchStudyRequest(
-                    context.audio(), context.frames(), theory, makam, target, tonic,
-                    context.report().config(), APP_VERSION, theory.system().id(),
-                    context.firstFourProfileSelection());
-            SinglePitchStudyResult baseStudy = service.analyze(request);
-            UssakSegahDirectionalStudyResult directional = context.directionalSegahStudy();
-            if (directional == null) {
-                directional = directionalAnalyzer.analyze(context.frames(), context.allPitchEvents(),
-                        context.report().config(), theory, makam, tonic.hertz(),
-                        directionalBoundary(context, true), directionalBoundary(context, false));
-            }
-            document = adaptDirectional(context, baseStudy, directional, theory, makam);
         } else {
             TheoryCatalog.Note target = theory.note(context.target().key());
             SinglePitchStudyRequest request = new SinglePitchStudyRequest(
@@ -149,7 +131,7 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
 
     private void exportSpecialized(MakamStudyContext context, Path path) throws Exception {
         SpecializedAnalysisMetadata.TonicEvidence evidence = null;
-        if (context.analysisMode() == MakamAnalysisMode.HICAZ_AUGMENTED_INTERVAL) {
+        if (context.analysisMode() != MakamAnalysisMode.GLISSANDO_ANALYSIS) {
             double start = context.tonicStartSeconds(), end = context.tonicEndSeconds();
             var selection = Double.isFinite(start) && Double.isFinite(end)
                     ? TonicSelectionEstimator.estimate(context.frames(), time -> time >= start && time <= end)
@@ -165,6 +147,17 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
                 context.audio().sampleRate(), context.audio().channelDescription(),
                 context.makam().toString(), context.theory().tonicFor(context.makam()).toString(),
                 context.tonicHertz(), context.tonicMethod(), APP_VERSION, evidence, context.theory().system());
+        if (context.analysisMode() == MakamAnalysisMode.USSAK_SEGAH_DIRECTIONAL) {
+            var lower = context.directionalLower() != null ? context.directionalLower() : context.lowerBoundary();
+            var upper = context.directionalUpper() != null ? context.directionalUpper() : context.upperBoundary();
+            if (lower == null || upper == null) throw new IllegalArgumentException(t(
+                    "report.error.intervalBoundaries", "Pitch-interval boundaries were not specified",
+                    "Perde aralığı sınırları belirlenmedi"));
+            var study = DirectionalIntervalStudy.analyze(context.allPitchEvents(), context.tonicHertz(),
+                    context.theory(), context.makam(), lower, upper);
+            specializedExporter.exportDirectionalInterval(metadata, study, context.frames(), context.directionalChartStepHc(), path);
+            return;
+        }
         if (context.analysisMode() == MakamAnalysisMode.HICAZ_AUGMENTED_INTERVAL) {
             if (context.hicazStudy() == null) {
                 throw new IllegalArgumentException(t("report.error.hicazNotComplete",
@@ -185,129 +178,6 @@ public final class MakamDocxReportHandler implements MakamWordReportHandler {
     private static String referenceLabel(TheoryCatalog theory) {
         return (theory.system() == ReferenceSystem.AEU ? theory.system().id() : theory.system().toString())
                 + " / 53-Hc";
-    }
-
-    private static TheoryCatalog.Note directionalBoundary(MakamStudyContext context, boolean lower) {
-        if (context.theory().system() == ReferenceSystem.AEU) {
-            return context.theory().note(lower ? "dugah" : "buselik");
-        }
-        return lower ? context.directionalLower() : context.directionalUpper();
-    }
-
-    private static AcademicStudyDocument adaptDirectional(
-            MakamStudyContext context,
-            SinglePitchStudyResult base,
-            UssakSegahDirectionalStudyResult directional,
-            TheoryCatalog theory,
-            TheoryCatalog.Makam makam) {
-        List<AcademicStudyDocument.Event> events = directional.events().stream()
-                .map(MakamDocxReportHandler::directionalEvent).toList();
-        List<AcademicStudyDocument.DirectionalContext> directionalContexts =
-                directional.events().stream().map(MakamDocxReportHandler::directionalContext).toList();
-        TonicSelection tonic = base.tonicSelection();
-        boolean aeu = theory.system() == ReferenceSystem.AEU;
-        String targetName = theory.directionalTarget(makam).toString();
-        TheoryCatalog.Note dugah = directionalBoundary(context, true);
-        TheoryCatalog.Note buselik = directionalBoundary(context, false);
-        double dugahCent = theory.relativeCent(makam, dugah);
-        double buselikCent = theory.relativeCent(makam, buselik);
-        double dugahHz = tonic.hertz() * Math.pow(2.0, dugahCent / 1200.0);
-        double buselikHz = tonic.hertz() * Math.pow(2.0, buselikCent / 1200.0);
-        List<AcademicStudyDocument.TheoryPitch> pitchCenters =
-                theoryPitches(theory, makam, tonic.hertz());
-        List<AcademicStudyDocument.TheoryPitch> expected = List.of(
-                new AcademicStudyDocument.TheoryPitch(targetName,
-                        directional.theoreticalSegahCent(), directional.theoreticalSegahHc(),
-                        directional.theoreticalSegahHertz()));
-        AcademicStudyDocument.Theory documentTheory = new AcademicStudyDocument.Theory(
-                base.makamName(), base.tonicNote(), targetName,
-                tonic.hertz(), directional.theoreticalSegahCent(),
-                directional.theoreticalSegahHc(), directional.theoreticalSegahHertz(),
-                referenceLabel(theory),
-                t("report.analysisType.directionalSegah",
-                        "Ascending–descending Segâh analysis", "İnici-Çıkıcı Segâh analizi"),
-                dugah.toString(), dugahCent, dugahCent / AnalysisConfig.COMMA_CENT, dugahHz,
-                buselik.toString(), buselikCent, buselikCent / AnalysisConfig.COMMA_CENT, buselikHz,
-                false, pitchCenters, expected);
-        List<String> method = List.of(
-                t("report.method.directional.candidate",
-                        "Candidates are selected among pitches between Dügâh and Bûselik; the two boundary pitches themselves are excluded.",
-                        "Araştırma adayı, Dügâh ile Bûselik arasındaki sesler içinden seçilir; iki sınır perdesinin kendisi hesaba katılmaz."),
-                t("report.method.directional.deviation",
-                        "Each candidate's measured frequency is compared with the theoretical Segâh centre. Negative deviation means a flatter Segâh; positive deviation means a sharper performance.",
-                        "Her adayın ölçülen frekansı kuramsal Segâh merkeziyle karşılaştırılır. Eksi sapma Segâh'ın pest, artı sapma ise dik/tiz icra edildiğini gösterir."),
-                t("report.method.directional.path",
-                        "A reliable Dügâh-to-Segâh motion is classified as ascending, and a Segâh-to-Dügâh motion as descending. Following Çargâh and Nevâ in the same direction strengthens, but is not required for, phrase evidence.",
-                        "Dügâh'tan Segâh'a yönelen güvenilir hareket çıkıcı; Segâh'tan Dügâh'a yönelen hareket inici kabul edilir. Çargâh ve Nevâ da aynı yönde izlenirse cümle kanıtı daha güçlü sayılır, fakat zorunlu değildir."),
-                t("report.method.directional.sustain",
-                        "Long, stable Segâh sounds without a clear ascending or descending path are evaluated separately as Segâh sustains.",
-                        "Belirgin bir iniş veya çıkış yolu bulunmadan Segâh üzerinde uzun ve kararlı biçimde durulan sesler 'Segâh kalışı' olarak ayrı değerlendirilir."),
-                t("report.method.directional.averages",
-                        "Ascending, descending and sustain means are computed from their own events. The All row is not a mean of group means; it uses every accepted event once.",
-                        "Çıkıcı, inici ve kalış ortalamaları kendi olaylarından hesaplanır. 'Tümü' satırı, grup ortalamalarının ortalaması değil, kabul edilen bütün olayların birer kez kullanıldığı genel sonuçtur."),
-                t("report.method.directional.audit",
-                        "Candidates with 35–65% confidence or only transitional character are retained in the audit table but excluded from the main mean.",
-                        "Güveni yüzde 35–65 arasında kalan ya da yalnız geçiş niteliği taşıyan adaylar silinmez; denetim amacıyla tabloda gösterilir ancak ana ortalamaya katılmaz."));
-        List<String> limitations = List.of(
-                t("report.limit.directionalContext",
-                        "This classification describes only the Segâh usage context heard in the recording; it is not by itself a makam or style diagnosis.",
-                        "Bu sınıflandırma yalnız kayıtta duyulan Segâh kullanım bağlamını açıklar; tek başına makam veya üslûp teşhisi değildir."),
-                t("report.limit.polyphonic",
-                        "In polyphonic recordings, the result belongs to the dominant melodic F0 track in the selected channel and cannot be attributed directly to one performer.",
-                        "Çok sesli kayıtlarda sonuç seçilen kanaldaki baskın melodik F0 izine aittir; tek bir icracıya doğrudan atfedilemez."),
-                t("report.limit.smallSample",
-                        "When a group contains fewer than five reliable events, the result is descriptive and should not be generalized to a wider performance population.",
-                        "Bir grupta beşten az güvenilir olay varsa sonuç betimseldir; daha geniş bir icra evrenine genellenmemelidir."));
-        return new AcademicStudyDocument(
-                t("report.title.directionalDocument", "MakamLab — Ascending–Descending Segâh Pitch Analysis",
-                        "MakamLab — İnici-Çıkıcı Segâh Perdesi Analizi"),
-                new AcademicStudyDocument.Source(base.sourceName(), base.sourcePath(),
-                        base.sourceSha256(), base.sourceDurationSeconds(), base.sourceSampleRate(),
-                        base.analyzedChannel(), base.applicationVersion(), ENGINE_VERSION),
-                documentTheory,
-                new AcademicStudyDocument.TonicEvidence(tonic.source().label(), tonic.hertz(),
-                        tonic.startSeconds(), tonic.endSeconds(), tonic.confidence(),
-                        tonic.robustSpreadCent(), tonic.voicedFrameCount(), tonic.userConfirmed(),
-                        context.tonicMethod()),
-                events, tonicTrace(context.frames(), tonic), profileRows(base.profileComparison()),
-                aeu ? method : List.of(t("report.directional.systemMethod",
-                        "The second stored pitch position of the selected profile is the reference. Candidates are sought strictly within the selected boundaries. Directions use the tonic and the next two profile positions as anchors.",
-                        "Seçili profilin ikinci kayıtlı perde konumu referanstır. Adaylar seçilen sınırların kesin olarak içinde aranır. Yönler, karar sesi ve profildeki sonraki iki perde konumu kullanılarak belirlenir.")),
-                aeu ? limitations : limitations.subList(1, limitations.size()), ZonedDateTime.now(), directionalContexts);
-    }
-
-    private static AcademicStudyDocument.Event directionalEvent(UssakSegahEvent value) {
-        StudyPitchEvent measurement = value.measurement();
-        String direction = switch (value.usageClass()) {
-            case ASCENDING_PHRASE -> "Çıkıcı";
-            case DESCENDING_PHRASE -> "İnici";
-            case DIRECT_HOLD -> "Segâh kalışı";
-            case OTHER -> "Belirsiz/diğer";
-        };
-        return new AcademicStudyDocument.Event(value.index(), measurement.noteName(),
-                measurement.startSeconds(), measurement.endSeconds(),
-                measurement.observedHertz(), measurement.observedRelativeCent(),
-                measurement.theoreticalRelativeCent(), measurement.deviationCent(),
-                measurement.entryDeviationCent(), measurement.settledDeviationCent(),
-                measurement.exitDeviationCent(), measurement.stabilityCent(),
-                measurement.confidence(), direction, value.pathLabel(),
-                // The directional analyzer is the authoritative inclusion gate.
-                // A 100 ms plateau can be accepted there while the generic
-                // single-pitch semantic helper still calls it a short contact
-                // because of floating-point frame timing.  Never let that
-                // secondary label silently remove an event from the DOCX
-                // summary; the UI and report must describe the same frozen set.
-                value.included() || measurement.measurable(),
-                value.included(), value.included(),
-                value.exclusionReason());
-    }
-
-    private static AcademicStudyDocument.DirectionalContext directionalContext(
-            UssakSegahEvent value) {
-        return new AcademicStudyDocument.DirectionalContext(value.index(),
-                value.usageClass().label(), value.pathLabel(), value.previousAnchorName(),
-                value.nextAnchorName(), value.localTonicHertz(),
-                value.localDeviationCent(), value.classificationConfidence());
     }
 
     private static TonicSelection tonicSelection(MakamStudyContext context) {

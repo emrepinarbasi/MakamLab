@@ -1,5 +1,8 @@
 package com.makambox.studio.report.docx;
 
+import com.makambox.studio.model.MelodicDirection;
+import com.makambox.studio.model.PitchFrame;
+import com.makambox.studio.study.DirectionalIntervalStudy;
 import com.makambox.studio.model.AnalysisConfig;
 import com.makambox.studio.study.glissando.GlissandoDirection;
 import com.makambox.studio.study.glissando.PitchPairGlissandoEvent;
@@ -135,6 +138,478 @@ public final class SpecializedAnalysisDocxExporter {
         });
     }
 
+    public void exportDirectionalInterval(SpecializedAnalysisMetadata metadata,
+                                          DirectionalIntervalStudy study, List<PitchFrame> frames, double chartStep, Path path) throws IOException {
+        write(path, document -> {
+            String title = t("module.directional", "Ascending–Descending Pitch Analysis", "İnici–Çıkıcı Perde Analizi");
+            configure(document, title);
+            cover(document, title, metadata, false, t("report.directional.intervalPurpose",
+                    "Direction, duration and pitch deviations within the selected pitch interval",
+                    "Seçilen perde aralığında olayların yönü, süresi ve kuramsal farkları"), true);
+            heading(document, t("report.directional.intervalScope", "Selected pitch interval", "Seçilen perde aralığı"), 1);
+            table(document, new String[]{t("report.measure", "Measure", "Ölçüt"), t("report.value", "Value", "Değer")},
+                    List.of(row(t("report.hicaz.tonicSelection", "Confirmed selection window", "Onaylanan karar bölgesi"), metadata.tonicEvidence() != null
+                                            && finite(metadata.tonicEvidence().startSeconds()) && finite(metadata.tonicEvidence().endSeconds())
+                                    ? timeRange(metadata.tonicEvidence().startSeconds(), metadata.tonicEvidence().endSeconds()) : "—"),
+                            row(t("report.directional.intervalScope", "Selected pitch interval", "Seçilen perde aralığı"),
+                                    study.lower() + " (" + number(study.lowerHertz(), 3) + " Hz) ≤ F0 ≤ "
+                                            + study.upper() + " (" + number(study.upperHertz(), 3) + " Hz)")));
+            paragraph(document, t("report.directional.criteria",
+                    "Both boundaries are included. Events are selected by their measured pitch in the physical register anchored by the confirmed tonic. A pitch within ±0.5 Hc of its nearest centre is assigned to that makam or system pitch. Measured frequencies are retained. Hz, Hc and cent differences are measured minus theoretical. Hc uses 53 equal parts per octave as a reporting unit.",
+                    "İki sınır dahildir. Olaylar onaylanan kararın belirlediği fiziksel ses bölgesinde ölçülen perdelerine göre seçilir. En yakın merkeze ±0,5 Hc uzaklıktaki ölçüm, merkezin makam veya ses sistemi sınıfına girer. Ölçülen frekanslar korunur. Hz, Hc ve cent farkı ölçülen değerden kuramsal değer çıkarılarak bulunur. Hc, oktavı 53 eşit parçaya bölen raporlama birimidir."));
+            paragraph(document, t("report.directional.contextMethod",
+                    "Direction describes the local melodic approach and departure. The level or mixed group also includes turning events and events with no supported directional context.",
+                    "Yön, perdeye geliş ve perdeden ayrılışın yerel melodik bağlamına göre belirlenir. Durağan / karma grubu dönüş olaylarını ve yönü destekleyecek bağlamı bulunmayan olayları da kapsar."));
+            List<String[]> summary = new ArrayList<>();
+            for (var direction : List.of(MelodicDirection.ASCENDING, MelodicDirection.DESCENDING, MelodicDirection.LEVEL)) {
+                var events = study.events().stream().filter(event -> event.direction() == direction).toList();
+                var matching = events.stream().filter(DirectionalIntervalStudy.Event::matchesTheory).toList();
+                double duration = events.stream().mapToDouble(DirectionalIntervalStudy.Event::seconds).sum();
+                double matchingDuration = matching.stream().mapToDouble(DirectionalIntervalStudy.Event::seconds).sum();
+                summary.add(row(intervalDirection(direction), Integer.toString(events.size()), seconds(duration),
+                        Integer.toString(matching.size()), seconds(matchingDuration),
+                        Integer.toString(events.size() - matching.size()), seconds(duration - matchingDuration)));
+            }
+            table(document, new String[]{t("report.direction", "Direction", "Yön"), "n",
+                    t("report.duration", "Duration", "Süre"),
+                    t("report.directional.onTheory", "Theory match", "Kuramsal"),
+                    t("report.directional.theoryDuration", "Matching duration", "Kuramsal süre"),
+                    t("report.directional.offTheory", "No reference match", "Referansla eşleşmeyen"),
+                    t("report.directional.outsideDuration", "Outside-theory duration", "Kuram dışı süre")}, summary);
+            if (study.events().isEmpty()) {
+                paragraph(document, t("report.directional.empty", "No pitch events were measured inside this interval.",
+                        "Bu aralıkta ölçülebilen perde olayı bulunmadı."));
+                return;
+            }
+            IntervalPlotData plots = new IntervalPlotData(study, frames, chartStep);
+            String total = t("report.directional.totalChart", "Pitch distribution by total duration", "Toplam çalım süresine göre perde dağılımı");
+            heading(document, total, 1);
+            addPicture(document, durationDistribution(study, plots, false), total, true);
+            paragraph(document, t("report.directional.totalChartNotes",
+                    "{0} Hc bins show accumulated duration by pitch category. {1}",
+                    "{0} Hc genişliğindeki bölmeler, perde sınıfına göre toplam çalım süresini gösterir. {1}",
+                    number(plots.step, 2), intervalDurationNotes(plots.events) + " " + peakDuration(plots, 0))
+                    + " " + t("report.directional.chartMethod",
+                    "Vibrato and glide candidates are grouped at the frequency where the pitch track spends the most time. The event table retains the original measurements. The charts use square-root scales to make short bars visible.",
+                    "Vibrato ve glisendo adayları, frekans izinin en uzun kaldığı konumda birleştirilir. Olay tablosu özgün ölçümleri korur. Grafiklerde kısa çubukları görünür kılmak için karekök ölçeği kullanılır."));
+
+            String directional = t("report.directional.directionChart", "Duration distribution by direction", "Yönlere göre çalım süresi dağılımı");
+            heading(document, directional, 1);
+            addPicture(document, durationDistribution(study, plots, true), directional, true);
+            paragraph(document, t("report.directional.directionChartNotes",
+                    "At a step of {0} Hc, the three panels share the pitch axis. Each panel has its own duration scale in seconds.",
+                    "{0} Hc adımda üç panel aynı perde eksenini kullanır. Her panelin saniye ölçeği ayrıdır.", number(plots.step, 2))
+                    + " " + INTERVAL_DIRECTIONS.stream().map(direction ->
+                            intervalDirection(direction) + " · " + intervalDurationNotes(plots.events.stream()
+                                    .filter(event -> event.direction() == direction).toList())
+                                    + " " + peakDuration(plots, INTERVAL_DIRECTIONS.indexOf(direction) + 1))
+                            .collect(java.util.stream.Collectors.joining(" ")));
+
+            String frequency = t("report.directional.frequencyChart", "Pitch counts and mean playing times",
+                    "Perde sıklığı ve ortalama çalım süresi");
+            heading(document, frequency, 1);
+            addPicture(document, frequencyDistribution(study, plots), frequency, true);
+            paragraph(document, t("report.directional.frequencyChartNotes",
+                    "Events falling on the same {0} Hc step are combined. At a midpoint, the pitch is rounded away from its nearest theoretical centre. The number inside the bar is the event count. The label outside the bar is the mean duration in milliseconds.",
+                    "Aynı {0} Hc basamağına düşen olaylar birleştirilir. İki basamağın ortasındaki ölçüm, en yakın kuramsal merkezden uzağa yuvarlanır. Çubuğun içindeki sayı olay adedini, dışındaki etiket ortalama çalım süresini milisaniye olarak gösterir.", number(plots.step, 2))
+                    + " " + INTERVAL_DIRECTIONS.stream().map(direction -> {
+                        int index = INTERVAL_DIRECTIONS.indexOf(direction);
+                        return plots.rows.stream().filter(row -> row.bins().get(index).count() > 0)
+                                .max(Comparator.comparingInt(row -> row.bins().get(index).count()))
+                                .map(row -> {
+                                    var bin = row.bins().get(index);
+                                    return t("report.directional.mostFrequent",
+                                            "{0}: {1} is most frequent or tied, with {2} events averaging {3} ms.",
+                                            "{0} grubu için en sık çalınan satırlardan biri {1}. Bu satırda {2} olay var ve ortalama süre {3} ms.",
+                                            intervalDirection(direction), row.label(), Integer.toString(bin.count()),
+                                            number(1000 * bin.seconds() / bin.count(), 0));
+                                }).orElse("");
+                    }).filter(value -> !value.isEmpty()).collect(java.util.stream.Collectors.joining(" ")));
+            heading(document, t("report.directional.intervalEvents", "Individual pitch events", "Perde olaylarının tek tek dökümü"), 1);
+            table(document, new String[]{t("report.time", "Time", "Zaman"), t("report.duration", "Duration", "Süre"),
+                    t("report.direction", "Direction", "Yön"), t("report.directional.match", "Theory match", "Kuramsal eşleşme"),
+                    t("report.directional.measuredHz", "Measured Hz", "Ölçülen Hz"),
+                    t("report.directional.referencePitch", "Reference pitch / Hz", "Kuramsal perde / Hz"),
+                    t("report.directional.deltaHz", "Frequency Hz", "Frekans Hz"),
+                    t("report.directional.deltaHc", "Comma Hc", "Koma Hc"), "Cent"}, study.events().stream().map(event ->
+                    row(timeRange(event.start(), event.end()), seconds(event.seconds()), intervalDirection(event.direction()),
+                            intervalCategory(event.category()),
+                            number(event.measuredHertz(), 3), event.reference() + " / " + number(event.referenceHertz(), 3),
+                            signed(event.deviationHertz(), 3), signed(event.deviationHc(), 3),
+                            signed(event.deviationCent(), 2))).toList());
+            paragraph(document, t("report.directional.eventNotes",
+                    "The start and end times identify each measurement in the source recording. The duration and all three differences refer to the same measured event.",
+                    "Başlangıç ve bitiş zamanları her ölçümün kaynak kayıttaki yerini gösterir. Süre ve üç birimdeki fark aynı ölçülen olaya aittir."));
+        });
+    }
+
+    private static String intervalDirection(MelodicDirection direction) {
+        return switch (direction) {
+            case ASCENDING -> t("direction.ascending", "Ascending", "Çıkıcı");
+            case DESCENDING -> t("direction.descending", "Descending", "İnici");
+            case LEVEL -> t("direction.interval.level", "Level / mixed", "Durağan / karma");
+        };
+    }
+
+    private static String intervalDurationNotes(List<ChartEvent> events) {
+        return java.util.Arrays.stream(DirectionalIntervalStudy.Category.values()).map(category -> {
+            var selected = events.stream().filter(event -> event.category() == category).toList();
+            return t("report.directional.categoryDuration", "{0} has {1} events totalling {2}.",
+                    "{0} sınıfında {1} olayın toplam süresi {2}.", intervalCategory(category),
+                    Integer.toString(selected.size()), seconds(selected.stream()
+                            .mapToDouble(ChartEvent::seconds).sum()));
+        }).collect(java.util.stream.Collectors.joining(" "));
+    }
+
+    private static String peakDuration(IntervalPlotData data, int panel) {
+        double[][] values = data.durations[panel];
+        int peak = 0;
+        double maximum = 0;
+        for (int i = 0; i < values.length; i++) {
+            double duration = java.util.Arrays.stream(values[i]).sum();
+            if (duration > maximum) {
+                maximum = duration;
+                peak = i;
+            }
+        }
+        if (maximum == 0) return "";
+        return t("report.directional.peakDuration",
+                "The longest total duration is in the {0}–{1} Hc bin, with {2}.",
+                "En uzun toplam süre {0}–{1} Hc bölmesinde ölçülmüştür ({2}).",
+                number(data.low + peak * data.step, 2),
+                number(Math.min(data.high, data.low + (peak + 1) * data.step), 2), seconds(maximum));
+    }
+
+    private static final List<MelodicDirection> INTERVAL_DIRECTIONS =
+            List.of(MelodicDirection.DESCENDING, MelodicDirection.ASCENDING, MelodicDirection.LEVEL);
+    private static final Color[] INTERVAL_COLORS =
+            {new Color(213, 231, 247), new Color(223, 163, 67), new Color(166, 28, 57)};
+
+    private static String intervalCategory(DirectionalIntervalStudy.Category category) {
+        return switch (category) {
+            case MAKAM -> t("report.directional.makamPitch", "Makam pitch", "Makam perdesi");
+            case SYSTEM -> t("report.directional.systemPitch", "Other system pitch", "Ses sistemindeki diğer perde");
+            case OUTSIDE -> t("report.directional.offTheory", "No reference match", "Referansla eşleşmeyen");
+        };
+    }
+
+    private record IntervalBin(int[] categories, double seconds) {
+        int count() { return java.util.Arrays.stream(categories).sum(); }
+    }
+
+    private record ChartEvent(double position, double seconds, MelodicDirection direction,
+                              DirectionalIntervalStudy.Category category) { }
+
+    private static List<ChartEvent> chartEvents(DirectionalIntervalStudy study, List<PitchFrame> frames,
+                                                double low, double high) {
+        var events = study.events();
+        List<ChartEvent> result = new ArrayList<>();
+        int firstFrame = 0;
+        for (int first = 0; first < events.size();) {
+            var event = events.get(first);
+            while (firstFrame < frames.size() && frames.get(firstFrame).timeSeconds() < event.start()) firstFrame++;
+            int best = -1;
+            double bestPosition = 0;
+            MelodicDirection bestDirection = event.direction();
+            for (int end = first; end < events.size() && end < first + 18; end++) {
+                if (end > first && events.get(end).start() - events.get(end - 1).end() > .025) break;
+                if (events.get(end).end() - event.start() > .45) break;
+                List<Double> trace = new ArrayList<>();
+                double previousTime = Double.NaN;
+                for (int f = firstFrame; f < frames.size(); f++) {
+                    var frame = frames.get(f);
+                    if (frame.timeSeconds() >= events.get(end).end()) break;
+                    if (!frame.voiced() || frame.confidence() < .70) continue;
+                    if (frame.timeSeconds() - previousTime > .021) {
+                        trace.clear();
+                        break;
+                    }
+                    trace.add(hc(frame.hertz(), study.tonicHertz()));
+                    previousTime = frame.timeSeconds();
+                }
+                if (trace.size() < 5) continue;
+                double span = java.util.Collections.max(trace) - java.util.Collections.min(trace);
+                double net = trace.getLast() - trace.getFirst();
+                double travel = 0;
+                double largestStep = 0;
+                var dwell = new java.util.TreeMap<Long, Integer>();
+                for (int i = 0; i < trace.size(); i++) {
+                    dwell.merge(Math.round(10 * trace.get(i)), 1, Integer::sum);
+                    if (i > 0) {
+                        double change = Math.abs(trace.get(i) - trace.get(i - 1));
+                        travel += change;
+                        largestStep = Math.max(largestStep, change);
+                    }
+                }
+                boolean glide = Math.abs(net) >= .4 && Math.abs(net) >= .65 * travel;
+                boolean oscillation = span >= .5 && Math.abs(net) <= .60 * span;
+                if (largestStep > .85 || !(glide || oscillation)) continue;
+                double middle = trace.stream().sorted().toList().get(trace.size() / 2);
+                double modal = dwell.entrySet().stream().max(Comparator
+                        .<java.util.Map.Entry<Long, Integer>>comparingInt(java.util.Map.Entry::getValue)
+                        .thenComparingDouble(entry -> -Math.abs(entry.getKey() / 10.0 - middle)))
+                        .orElseThrow().getKey() / 10.0;
+                if (modal < low - 1e-5 || modal > high + 1e-5) continue;
+                best = end;
+                bestPosition = Math.max(low, Math.min(high, modal));
+                bestDirection = net >= .4 ? MelodicDirection.ASCENDING
+                        : net <= -.4 ? MelodicDirection.DESCENDING : MelodicDirection.LEVEL;
+            }
+            if (best < 0) {
+                result.add(new ChartEvent(hc(event.measuredHertz(), study.tonicHertz()),
+                        event.seconds(), event.direction(), event.category()));
+                first++;
+            } else {
+                double seconds = events.subList(first, best + 1).stream()
+                        .mapToDouble(DirectionalIntervalStudy.Event::seconds).sum();
+                var center = nearestCenter(study, bestPosition);
+                var category = Math.abs(bestPosition - center.hc()) > DirectionalIntervalStudy.MATCH_TOLERANCE_HC
+                        ? DirectionalIntervalStudy.Category.OUTSIDE : center.category();
+                result.add(new ChartEvent(bestPosition, seconds, bestDirection, category));
+                first = best + 1;
+            }
+        }
+        return result;
+    }
+
+    private static DirectionalIntervalStudy.Center nearestCenter(DirectionalIntervalStudy study, double position) {
+        return study.centers().stream().min(Comparator.comparingDouble(center -> Math.abs(center.hc() - position)))
+                .orElseThrow();
+    }
+
+    private static final class IntervalPlotData {
+        final double low, high, step;
+        final double[][][] durations;
+        final List<DirectionalIntervalStudy.Center> named;
+        final List<FrequencyRow> rows;
+        final List<ChartEvent> events;
+
+        IntervalPlotData(DirectionalIntervalStudy study, List<PitchFrame> frames, double chartStep) {
+            low = hc(study.lowerHertz(), study.tonicHertz());
+            high = hc(study.upperHertz(), study.tonicHertz());
+            step = chartStep == 1 ? 1 : .5;
+            int count = Math.max(1, (int) Math.ceil((high - low) / step - 1e-5));
+            durations = new double[4][count][3];
+            named = study.centers().stream().filter(center -> center.hc() > low + 1e-5 && center.hc() < high - 1e-5)
+                    .sorted(Comparator.comparingDouble(DirectionalIntervalStudy.Center::hc)).toList();
+            events = chartEvents(study, frames, low, high);
+            var counts = new java.util.TreeMap<Double, int[][]>();
+            var seconds = new java.util.TreeMap<Double, double[]>();
+            for (var event : events) {
+                double position = event.position();
+                int bin = Math.max(0, Math.min(count - 1, (int) Math.floor((position - low) / step + 1e-5)));
+                int direction = INTERVAL_DIRECTIONS.indexOf(event.direction());
+                int category = event.category().ordinal();
+                durations[0][bin][category] += event.seconds();
+                durations[direction + 1][bin][category] += event.seconds();
+                double anchor = nearestCenter(study, position).hc();
+                double delta = position - anchor;
+                double snapped = anchor + Math.copySign(step * Math.floor(Math.abs(delta) / step + .5 + 1e-7), delta);
+                double level = Math.max(low, Math.min(high, low + step * Math.round((snapped - low) / step)));
+                if (Math.abs(level - high) < 1e-5) level = high;
+                counts.computeIfAbsent(level, ignored -> new int[3][3])[direction][category]++;
+                seconds.computeIfAbsent(level, ignored -> new double[3])[direction] += event.seconds();
+            }
+            for (double boundary : new double[]{low, high}) {
+                counts.computeIfAbsent(boundary, ignored -> new int[3][3]);
+                seconds.computeIfAbsent(boundary, ignored -> new double[3]);
+            }
+            rows = counts.entrySet().stream().map(entry -> {
+                double level = entry.getKey();
+                var center = nearestCenter(study, level);
+                String name = level == low ? study.lower() : level == high ? study.upper()
+                        : Math.abs(center.hc() - level) < 1e-5 ? center.name() : "";
+                String label = (name.isEmpty() ? "" : name + " ") + number(level, 2) + " Hc";
+                return new FrequencyRow(label, java.util.stream.IntStream.range(0, 3)
+                        .mapToObj(index -> new IntervalBin(entry.getValue()[index], seconds.get(level)[index])).toList());
+            }).toList();
+        }
+    }
+
+    private record FrequencyRow(String label, List<IntervalBin> bins) { }
+
+    private static double hc(double hz, double tonic) {
+        return 53 * Math.log(hz / tonic) / Math.log(2);
+    }
+
+    private static void intervalBar(Graphics2D g, int x, int y, int width, int height, int category) {
+        if (width <= 0 || height <= 0) return;
+        sequenceBar(g, x, y, width, height, INTERVAL_COLORS[category], category == 0);
+        if (category == 1) {
+            g.setColor(new Color(104, 73, 31));
+            for (int dy = 3; dy < height - 1; dy += 6) {
+                for (int dx = 3; dx < width - 1; dx += 6) g.fillOval(x + dx, y + dy, 2, 2);
+            }
+        }
+    }
+
+    private static void intervalLegend(Graphics2D g) {
+        int x = 94;
+        g.setFont(new Font(FONT, Font.PLAIN, 23));
+        for (var category : DirectionalIntervalStudy.Category.values()) {
+            String label = intervalCategory(category);
+            intervalBar(g, x, 24, 30, 18, category.ordinal());
+            g.setColor(new Color(29, 39, 53));
+            g.drawString(label, x + 40, 42);
+            x += g.getFontMetrics().stringWidth(label) + 83;
+        }
+    }
+
+    private static BufferedImage durationDistribution(DirectionalIntervalStudy study, IntervalPlotData data,
+                                                       boolean byDirection) {
+        int panels = byDirection ? 3 : 1;
+        int left = 120, right = 1235, height = byDirection ? 355 : 460;
+        BufferedImage image = canvas(1300, 110 + panels * height + 35);
+        Graphics2D g = image.createGraphics();
+        prepare(g);
+        intervalLegend(g);
+        intervalChartInfo(g, study, data.step);
+        for (int panel = 0; panel < panels; panel++) {
+            int top = 130 + panel * height, bottom = top + height - 107;
+            double[][] values = data.durations[byDirection ? panel + 1 : 0];
+            double max = java.util.Arrays.stream(values).mapToDouble(bin -> java.util.Arrays.stream(bin).sum()).max().orElse(0);
+            double scale = Math.max(.05, max * 1.12);
+            Color ink = new Color(29, 39, 53);
+            g.setColor(ink);
+            g.setFont(new Font(FONT, Font.BOLD, 24));
+            String label = byDirection ? intervalDirection(INTERVAL_DIRECTIONS.get(panel))
+                    : t("report.duration", "Duration", "Süre");
+            g.drawString(label + " (s)", left, top - 27);
+            g.setFont(new Font(FONT, Font.PLAIN, 21));
+            for (int tick = 0; tick <= 4; tick++) {
+                double value = Math.pow(tick / 4.0, 2) * scale;
+                int y = valueY(Math.sqrt(value), 0, Math.sqrt(scale), top, bottom);
+                g.setColor(new Color(221, 226, 232));
+                g.drawLine(left, y, right, y);
+                g.setColor(ink);
+                g.drawString(number(value, 2), 45, y + 7);
+            }
+            for (int bin = 0; bin < values.length; bin++) {
+                int x = axisX(data.low + bin * data.step, data, left, right) + 1;
+                int edge = axisX(Math.min(data.high, data.low + (bin + 1) * data.step), data, left, right);
+                double total = 0;
+                for (int c = 0; c < values[bin].length; c++) {
+                    int previous = valueY(Math.sqrt(total), 0, Math.sqrt(scale), top, bottom);
+                    total += values[bin][c];
+                    int y = valueY(Math.sqrt(total), 0, Math.sqrt(scale), top, bottom);
+                    intervalBar(g, x, y, Math.max(1, edge - x - 2), previous - y, c);
+                }
+            }
+            {
+                g.setColor(ink);
+                g.drawString(study.lower() + " " + number(data.low, 2), left, bottom + 29);
+                String upper = study.upper() + " " + number(data.high, 2) + " Hc";
+                g.drawString(upper, right - g.getFontMetrics().stringWidth(upper), bottom + 29);
+                int[] available = {
+                        left + g.getFontMetrics().stringWidth(study.lower() + " " + number(data.low, 2)) + 10,
+                        left
+                };
+                int[] limit = {right - g.getFontMetrics().stringWidth(upper) - 10, right};
+                for (var center : data.named) {
+                    int x = axisX(center.hc(), data, left, right);
+                    g.setFont(new Font(FONT, Font.PLAIN, 21));
+                    g.setColor(new Color(47, 76, 102));
+                    g.drawLine(x, bottom, x, bottom + 8);
+                    String labelText = center.name();
+                    int width = g.getFontMetrics().stringWidth(labelText);
+                    int lane = Math.abs(x - Math.max(available[0], x - width / 2) - width / 2)
+                            <= Math.abs(x - Math.max(available[1], x - width / 2) - width / 2) ? 0 : 1;
+                    if (x + width / 2 > limit[lane]) lane = 1;
+                    int start = Math.max(available[lane], Math.min(x - width / 2, limit[lane] - width));
+                    if (start + width > limit[lane]) continue;
+                    g.drawString(labelText, start, bottom + 29 + lane * 25);
+                    available[lane] = start + width + 12;
+                }
+                int ticks = 6;
+                for (int tick = 1; tick < ticks; tick++) {
+                    double at = data.low + (data.high - data.low) * tick / ticks;
+                    int x = axisX(at, data, left, right);
+                    g.setColor(ink);
+                    g.drawString(number(at, 2), x - 20, bottom + 79);
+                }
+            }
+        }
+        g.dispose();
+        return image;
+    }
+
+    private static void intervalChartInfo(Graphics2D g, DirectionalIntervalStudy study, double step) {
+        g.setColor(new Color(29, 39, 53));
+        g.setFont(new Font(FONT, Font.BOLD, 22));
+        g.drawString(study.lower() + " " + number(study.lowerHertz(), 3) + " Hz   ·   "
+                + study.upper() + " " + number(study.upperHertz(), 3) + " Hz   ·   " + number(step, 2) + " Hc", 94, 77);
+    }
+
+    private static int axisX(double hc, IntervalPlotData data, int left, int right) {
+        return left + (int) Math.round((hc - data.low) / (data.high - data.low) * (right - left));
+    }
+
+    private static BufferedImage frequencyDistribution(DirectionalIntervalStudy study, IntervalPlotData data) {
+        int rowHeight = 45;
+        int height = 160 + data.rows.size() * rowHeight;
+        BufferedImage image = canvas(1400, height + 36);
+        Graphics2D g = image.createGraphics();
+        prepare(g);
+        intervalLegend(g);
+        intervalChartInfo(g, study, data.step);
+        int left = 285, panelWidth = 365;
+        int max = Math.max(1, data.rows.stream().flatMap(row -> row.bins().stream())
+                .mapToInt(IntervalBin::count).max().orElse(0));
+        var ink = new Color(29, 39, 53);
+        for (int i = 0; i < 3; i++) {
+            int x = left + i * panelWidth;
+            g.setColor(ink);
+            g.setFont(new Font(FONT, Font.BOLD, 25));
+            g.drawString(intervalDirection(INTERVAL_DIRECTIONS.get(i)), x, 117);
+            g.setFont(new Font(FONT, Font.PLAIN, 19));
+            for (int tick = 0; tick <= 4; tick++) {
+                int count = (int) Math.round(max * Math.pow(tick / 4.0, 2));
+                if (tick > 0 && count == 0) continue;
+                g.drawString(Integer.toString(count), x + (int) Math.round(Math.sqrt(count / (double) max) * 235), 143);
+            }
+        }
+        for (int i = 0; i < data.rows.size(); i++) {
+            var row = data.rows.get(i);
+            int y = 160 + i * rowHeight;
+            g.setColor(ink);
+            var original = g.getClip();
+            g.clipRect(14, y, left - 27, 37);
+            String rowLabel = row.label();
+            g.setFont(new Font(FONT, Font.PLAIN, 22));
+            int labelWidth = g.getFontMetrics().stringWidth(rowLabel);
+            if (labelWidth > left - 34) {
+                g.setFont(g.getFont().deriveFont(22f * (left - 34) / labelWidth));
+            }
+            g.drawString(rowLabel, 18, y + 24);
+            g.setClip(original);
+            for (int direction = 0; direction < 3; direction++) {
+                int x = left + direction * panelWidth;
+                var value = row.bins().get(direction);
+                int previous = 0;
+                int subtotal = 0;
+                for (int category = 0; category < value.categories().length; category++) {
+                    subtotal += value.categories()[category];
+                    int edge = (int) Math.round(Math.sqrt(subtotal / (double) max) * 235);
+                    intervalBar(g, x + previous, y + 5, edge - previous, 25, category);
+                    previous = edge;
+                }
+                if (value.count() == 0) continue;
+                g.setFont(new Font(FONT, Font.BOLD, 19));
+                String countLabel = Integer.toString(value.count());
+                int width = g.getFontMetrics().stringWidth(countLabel);
+                int labelX = x + Math.max(1, (previous - width) / 2);
+                g.setColor(Color.WHITE);
+                g.fillRect(labelX - 1, y + 9, width + 2, 18);
+                g.setColor(ink);
+                g.drawString(countLabel, labelX, y + 24);
+                g.drawString(number(1000 * value.seconds() / value.count(), 0) + " ms",
+                        x + previous + 8, y + 24);
+            }
+        }
+        g.dispose();
+        return image;
+    }
+
     @FunctionalInterface
     private interface DocumentWriter { void write(XWPFDocument document) throws IOException; }
 
@@ -178,6 +653,11 @@ public final class SpecializedAnalysisDocxExporter {
 
     private static void cover(XWPFDocument document, String title,
                               SpecializedAnalysisMetadata metadata, boolean augmentedInterval, String purpose) {
+        cover(document, title, metadata, augmentedInterval, purpose, false);
+    }
+
+    private static void cover(XWPFDocument document, String title, SpecializedAnalysisMetadata metadata,
+                              boolean augmentedInterval, String purpose, boolean alwaysShowSystem) {
         XWPFParagraph heading = document.createParagraph();
         heading.setAlignment(ParagraphAlignment.CENTER);
         text(heading, "MakamLab", 14, true, CRIMSON);
@@ -212,7 +692,7 @@ public final class SpecializedAnalysisDocxExporter {
             sourceRows.add(row(t("report.makam", "Makam", "Makam"), metadata.makamName()));
             sourceRows.add(row(t("report.tonic", "Tonic", "Karar"), metadata.tonicNoteName() + " — " + referenceHertz));
         }
-        if (metadata.referenceSystem() != ReferenceSystem.AEU) {
+        if (alwaysShowSystem || metadata.referenceSystem() != ReferenceSystem.AEU) {
             sourceRows.add(row(t("report.referenceSystem", "Reference system", "Referans sistemi"),
                     metadata.referenceSystem().toString()));
         }
@@ -1045,7 +1525,7 @@ public final class SpecializedAnalysisDocxExporter {
         try (ByteArrayInputStream input = new ByteArrayInputStream(bytes.toByteArray())) {
             XWPFRun run = paragraph.createRun();
             run.addPicture(input, Document.PICTURE_TYPE_PNG, description + ".png",
-                    Units.toEMU(500), Units.toEMU(preserveAspect ? 500.0 * image.getHeight() / image.getWidth() : 215));
+                    Units.toEMU(500), Units.toEMU(preserveAspect ? Math.min(635, 500.0 * image.getHeight() / image.getWidth()) : 215));
         } catch (Exception exception) {
             throw new IOException(t("report.chartInsertFailed", "The report chart could not be inserted", "Rapor grafiği eklenemedi"), exception);
         }
